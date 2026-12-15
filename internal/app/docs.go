@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"codevim/internal/complete"
 	"codevim/internal/editor"
 	"codevim/internal/syntax"
 )
@@ -20,6 +21,9 @@ type docState struct {
 	refs     int
 	hlDirty  bool
 	lastEdit time.Time
+
+	words    *complete.WordSet // identifiers, for suggestions in other files
+	wordsVer uint64
 }
 
 func (a *App) findDoc(path string) *docState {
@@ -195,6 +199,7 @@ func (a *App) openFile(path string, line, col int) error {
 			return err
 		}
 		ds = a.newDocState(d)
+		a.warmGo(ds)
 	}
 	v := a.newView(ds)
 	p.insertTab(&tab{view: v, ds: ds})
@@ -248,6 +253,7 @@ func (a *App) saveDoc(ds *docState, then func()) bool {
 		a.errorf("Save failed: %v", err)
 		return false
 	}
+	a.noteSavedForSuggest(ds.doc.Path)
 	a.infof("Saved %s", a.relPath(ds.doc.Path))
 	a.afterFileSystemChange(false)
 	if then != nil {

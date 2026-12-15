@@ -95,8 +95,14 @@ func recordHero(t *testing.T, out string) {
 		v := a.activeView()
 		v.SetCursor(editorPos(23, 9))
 		v.ScrollToCursor()
-		a.statusText = ""
+		a.cfg.Editor.Suggestions = true
 	})
+	// Suggestions for the request, from the type checker.
+	h.press("end")
+	h.press("enter")
+	h.typeText("r.Co")
+	r.waitFor("Cookie(name string)", 60*time.Second)
+	h.do(func(a *App) { a.statusText = "" })
 	time.Sleep(150 * time.Millisecond) // highlighting
 	r.snap(0)
 	r.writeStill(filepath.Join(out, "hero.html"))
@@ -127,6 +133,12 @@ func recordDemo(t *testing.T, out string) {
 	r.key("esc", "", 300*time.Millisecond)
 	r.key("ctrl+s", "Save", 1300*time.Millisecond)
 
+	// Suggestions are on from here; load the package's imports meanwhile.
+	r.h.do(func(a *App) {
+		a.cfg.Editor.Suggestions = true
+		a.warmGo(a.activeTab().ds)
+	})
+
 	// Search the project and jump to the hit.
 	r.key("ctrl+shift+f", "Find in project", 400*time.Millisecond)
 	r.typeSlow("TODO", 0)
@@ -141,7 +153,23 @@ func recordDemo(t *testing.T, out string) {
 	r.key("enter", "", 700*time.Millisecond)
 	r.key("ctrl+e", "Recent files", 800*time.Millisecond)
 	r.key("down", "", 500*time.Millisecond)
-	r.key("enter", "", 1300*time.Millisecond)
+	r.key("enter", "", 1000*time.Millisecond)
+
+	// Code suggestions: what the log package has, with signatures.
+	logLine := 1 + strings.Count(fileBefore(t, main, "\tlog.Println(\"listening"), "\n")
+	r.key("ctrl+g", "Go to line", 300*time.Millisecond)
+	r.typeSlow(fmt.Sprint(logLine), 400*time.Millisecond)
+	r.key("enter", "", 400*time.Millisecond)
+	r.key("ctrl+alt+enter", "New line above", 500*time.Millisecond)
+	r.typeSlow("log.", 0)
+	r.waitFor("Fatalf(format string, v ...any)", 60*time.Second)
+	r.snap(1500 * time.Millisecond)
+	r.typeSlow("pri", 900*time.Millisecond)
+	r.key("down", "", 500*time.Millisecond)
+	r.key("down", "", 700*time.Millisecond)
+	r.key("enter", "Insert suggestion", 700*time.Millisecond)
+	r.typeSlow(`"routes ready"`, 600*time.Millisecond)
+	r.key("ctrl+s", "Save", 1200*time.Millisecond)
 
 	// The explorer: copy a file, then undo it.
 	r.key("alt+1", "Project explorer", 600*time.Millisecond)

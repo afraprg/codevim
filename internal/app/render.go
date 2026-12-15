@@ -153,6 +153,7 @@ func (a *App) draw() {
 	if a.geo.status.w > 0 {
 		a.drawStatus()
 	}
+	a.drawSuggest()
 	a.drawDrag()
 	if a.dialog != nil {
 		a.screen.HideCursor()

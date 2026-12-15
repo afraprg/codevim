@@ -2,8 +2,8 @@
 
 <p align="center">
   <b>A code editor for the terminal that works like the IDE you already know.</b><br>
-  GoLand's shortcuts, a project explorer, multiple carets, project search and a terminal panel,<br>
-  in one small binary. No modes to learn: you type, and it types.
+  GoLand's shortcuts, code suggestions, a project explorer, multiple carets, project search<br>
+  and a terminal panel, in one small binary. No modes to learn: you type, and it types.
 </p>
 
 <p align="center">
@@ -11,17 +11,17 @@
   &nbsp;·&nbsp; <a href="https://github.com/afraprg/codevim/releases">Release notes</a>
 </p>
 
-![codevim with the project explorer on the left showing git changes, main.go and store.go side by side, and the terminal panel below with git status and go test output](docs/images/hero.png)
+![codevim with the project explorer on the left, main.go and store.go side by side, a suggestion popup listing the methods and fields of an http.Request with their types, and the terminal panel below with go test output](docs/images/hero.png)
 
-<p align="center"><i>A Go project in codevim: the explorer marks changed (M) and new (U) files, two files sit side by side, and <code>go test</code> runs in the terminal panel underneath.</i></p>
+<p align="center"><i>A Go project in codevim: suggestions for <code>r.Co</code> come from the Go type checker, with signatures and types. The explorer marks changed (M) and new (U) files, and <code>go test</code> runs in the terminal panel.</i></p>
 
-### See it in 30 seconds
+### See it in 40 seconds
 
 <p align="center">
-  <img src="docs/images/demo.gif" width="760" alt="Recording: searching for main.go, renaming mux to router with three carets, finding a TODO in the project, splitting the view, copying a file in the explorer and undoing it, then running git status and go test in the terminal panel">
+  <img src="docs/images/demo.gif" width="760" alt="Recording: searching for main.go, renaming mux to router with three carets, finding a TODO in the project, splitting the view, picking log.Println from the suggestion popup, copying a file in the explorer and undoing it, then running git status and go test in the terminal panel">
 </p>
 
-<p align="center"><i>Find a file, rename a variable with three carets, search the project, split the view, copy a file and undo it, then run the tests. Recorded from the real app; the keys pressed are shown at the bottom.</i></p>
+<p align="center"><i>Find a file, rename a variable with three carets, search the project, split the view, pick a suggestion, copy a file and undo it, then run the tests. Recorded from the real app; the keys pressed are shown at the bottom.</i></p>
 
 ## Why codevim
 
@@ -29,6 +29,12 @@
 the next occurrence to the selection, Ctrl+D duplicates a line, Ctrl+/ comments it out.
 codevim uses GoLand's keys (and the Cmd versions on macOS), so there is nothing to
 relearn and nothing to switch off.
+
+**💡 Suggestions as you type.** A popup lists what fits at the caret, best first: in Go,
+the fields and methods of the value before the dot and the names in scope, with their
+signatures, straight from the Go type checker; in every language, keywords and the
+names used in your files. Enter inserts, Tab replaces, and a function arrives with its
+parentheses.
 
 **⚡ Starts like a command, works like an IDE.** It opens a 10,000-line file and draws it
 in under 7 ms, stays instant in files with 100,000 lines, and uses no CPU while you
@@ -57,6 +63,7 @@ colour, 256 and 16 colours. Copy and paste work over SSH too.
 
 - Fix a config file on a server over SSH without remembering a single Vim command.
 - Rename a variable in three places at once with Alt+J, the way you do in GoLand.
+- Type `r.` and pick `Context()` from the list instead of opening the docs.
 - Keep `go test` in the terminal panel while you edit the file it covers.
 - Tidy a project: select five files, drag them into a new folder, and undo it if you
   change your mind.
@@ -103,6 +110,7 @@ These shortcuts get you most of the way. Everything else is in the command palet
 | To | Linux and Windows | macOS |
 |---|---|---|
 | Run any command | F1, Ctrl+Shift+A | F1, Cmd+Shift+A |
+| Show code suggestions | Ctrl+Space | Ctrl+Space, Ctrl+K Space |
 | Open a file by name / a recent file | Ctrl+Shift+N, Ctrl+P / Ctrl+E | Cmd+Shift+O, Ctrl+P / Cmd+E |
 | Find / replace / find in project | Ctrl+F / Ctrl+R / Ctrl+Shift+F | Cmd+F / Cmd+R / Cmd+Shift+F |
 | Go to line | Ctrl+G | Cmd+L |
@@ -153,6 +161,7 @@ template:
 [editor]
 tab_width = 4
 word_wrap = false
+suggestions = true        # the popup while you type; Ctrl+Space always works
 
 [appearance]
 theme = "daylight"        # midnight, daylight, contrast, or your own
@@ -166,9 +175,13 @@ change only a few colours. See [docs/configuration.md](docs/configuration.md).
 **Is it a Vim?** No. There are no modes: you type and the text goes in, you select with
 Shift and the mouse. The name is about where it lives: in your terminal, next to `vim`.
 
-**Does it have autocomplete or go to definition?** No, and it won't. codevim is a fast
-editor, not a language server client. No LSP, debugger, git commands, plugins or Vim
-modes, by design.
+**Does it have autocomplete?** Yes. Suggestions pop up as you type, and Ctrl+Space
+shows them anywhere. For Go they come from the Go type checker, so you see a value's
+real fields and methods with their types; this needs Go installed. Other languages get
+their keywords and the names used in your files and project.
+
+**And go to definition, refactoring, a debugger?** No. codevim is a fast editor, not a
+language server client: no LSP, debugger, git commands, plugins or Vim modes, by design.
 
 **Does it work over SSH and in tmux?** Yes. Copy and paste go through your local
 clipboard (OSC 52) when the server has no clipboard tool. In tmux, set
@@ -190,8 +203,8 @@ can raise the limit).
 
 codevim never connects to the internet. There's no account, telemetry or update check.
 The only programs it starts are `git` (for the explorer's markers), `rg` (if you have
-it, for project search), your clipboard tool (`pbcopy`, `wl-copy`, `xclip`…) and, in
-the terminal panel, your shell.
+it, for project search), `go` (to locate a Go file's imports for suggestions), your
+clipboard tool (`pbcopy`, `wl-copy`, `xclip`…) and, in the terminal panel, your shell.
 
 ## Uninstall
 
@@ -202,6 +215,8 @@ deleted files, delete `~/.config/codevim` and `~/.local/state/codevim` (on Windo
 ## Known limitations
 
 - The terminal panel is not available on Windows.
+- Suggestions know types only in Go. Elsewhere they are keywords and names from your
+  files, so they can offer a name that doesn't fit at the caret.
 - Files are read as UTF-8, with or without a BOM. Other encodings and binary files are
   refused rather than corrupted.
 - In big files, an edit that changes how *earlier* lines are highlighted (typing `*/` to

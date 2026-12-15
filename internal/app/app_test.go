@@ -45,6 +45,9 @@ func newHarness(t testing.TB, root string, files ...FileArg) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Suggestions would take Enter, Tab and the arrows after typing; the
+	// tests that want them turn them on (enableSuggestions).
+	a.cfg.Editor.Suggestions = false
 	h := &harness{t: t, a: a, s: s, errc: make(chan error, 1), root: root}
 	s.SetSize(120, 36) // before the loop starts: no concurrent access
 	go func() { h.errc <- a.Run() }()
@@ -562,7 +565,7 @@ func TestIntegratedTerminal(t *testing.T) {
 	})
 	h.typeText("echo term-$((6*7))\n")
 	h.wantScreen("term-42")
-	h.press("ctrl+space") // single-chord toggle works while the shell has focus; focused → hide
+	h.press("alt+f12") // single-chord toggle works while the shell has focus; focused → hide
 	h.do(func(a *App) {
 		if a.term.visible || a.focus == focusTerminal {
 			t.Errorf("terminal not hidden: visible=%v focus=%v exited=%v status=%q", a.term.visible, a.focus, a.term.t.Exited(), a.statusText)

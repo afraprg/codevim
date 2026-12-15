@@ -98,6 +98,27 @@ GoLand shortcut.
 | Start new line above | Ctrl+Alt+Enter | Cmd+Option+Enter | — |
 | Delete word left / right | Ctrl+Backspace / Ctrl+Delete | Option+Backspace / Option+Delete | Alt+Backspace |
 | Jump to matching bracket | Ctrl+Shift+M | Ctrl+Shift+M | Ctrl+K M |
+| Show code suggestions | Ctrl+Space | Ctrl+Space | Ctrl+K Space |
+
+### Code suggestions (while the popup is open)
+
+The popup opens by itself as you type a name or a dot in code (not in
+comments or strings; `suggestions = false` in `config.toml` turns that off),
+and with **Ctrl+Space** anywhere. Keys it does not use go to the editor, so
+you can keep typing to narrow the list.
+
+| Key | Does |
+|---|---|
+| ↑ / ↓, PgUp / PgDn | choose a suggestion |
+| Enter | insert it (a function gets its parentheses, with the caret inside when it takes arguments) |
+| Tab | insert it, replacing the rest of the word after the caret |
+| Esc | close the popup |
+| Click | insert the suggestion clicked; the wheel scrolls the list |
+
+Typing matches the start of the name or the starts of the words in it:
+`nsm` and `NewSM` both find `NewServeMux`. On macOS, Ctrl+Space usually
+switches the input source; use **Ctrl+K Space**, or turn that shortcut off in
+System Settings → Keyboard → Keyboard Shortcuts → Input Sources.
 
 ### Navigation
 

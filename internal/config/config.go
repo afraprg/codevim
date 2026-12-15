@@ -28,6 +28,7 @@ type Editor struct {
 	MaxHighlightBytes    int  `toml:"max_highlight_bytes"`
 	TrimTrailingSpace    bool `toml:"trim_trailing_whitespace"`
 	FinalNewline         bool `toml:"insert_final_newline"`
+	Suggestions          bool `toml:"suggestions"`
 }
 
 // Appearance settings.
@@ -76,7 +77,7 @@ func Default() Config {
 	return Config{
 		Editor: Editor{
 			TabWidth: 4, InsertSpaces: true, DetectIndentation: true, LineNumbers: true,
-			HighlightCurrentLine: true, AutoIndent: true, AutoCloseBrackets: true,
+			HighlightCurrentLine: true, AutoIndent: true, AutoCloseBrackets: true, Suggestions: true,
 			MouseEnabled: true, ScrollMargin: 3, MaxHighlightBytes: 4 << 20,
 		},
 		Appearance: Appearance{Theme: "midnight", SidebarVisible: true, SidebarWidth: 30, StatusBarVisible: true, TabBarVisible: true, GitStatus: true},
@@ -198,6 +199,7 @@ line_numbers = true
 highlight_current_line = true
 auto_indent = true
 auto_close_brackets = true
+suggestions = true             # show code suggestions while typing (Ctrl+Space always does)
 word_wrap = false
 mouse_enabled = true
 scroll_margin = 3

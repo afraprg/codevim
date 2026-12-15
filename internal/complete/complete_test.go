@@ -1,0 +1,247 @@
+package complete
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func TestMatch(t *testing.T) {
+	for _, c := range []struct {
+		pattern, label string
+		ok             bool
+		pos            []int
+	}{
+		{"new", "NewServeMux", true, []int{0, 1, 2}},
+		{"nsm", "NewServeMux", true, []int{0, 3, 8}},
+		{"NSM", "NewServeMux", true, []int{0, 3, 8}},
+		{"serve", "NewServeMux", true, []int{3, 4, 5, 6, 7}}, // from a word start
+		{"mux", "NewServeMux", true, []int{8, 9, 10}},
+		{"erve", "NewServeMux", false, nil}, // not from a word start
+		{"rs", "read_stream", true, []int{0, 5}},
+		{"hs", "HTTPServer", true, []int{0, 4}},
+		{"x", "NewServeMux", false, nil},
+		{"", "anything", true, nil},
+		{"toolong", "tool", false, nil},
+	} {
+		_, pos, ok := Match(c.pattern, c.label)
+		if ok != c.ok || ok && c.pos != nil && !reflect.DeepEqual(pos, c.pos) {
+			t.Errorf("Match(%q, %q) = %v %v, want %v %v", c.pattern, c.label, pos, ok, c.pos, c.ok)
+		}
+	}
+}
+
+func TestRankPrefersPrefixesAndBoosts(t *testing.T) {
+	items := []Item{
+		{Label: "NewServeMux"}, {Label: "newer"}, {Label: "net"}, {Label: "nested", Boost: 40},
+		{Label: "new"}, // exactly what was typed: left out
+	}
+	got := labels(Rank("ne", items, 0))
+	if got[0] != "nested" {
+		t.Errorf("boost should win: %v", got)
+	}
+	got = labels(Rank("new", items, 0))
+	if !reflect.DeepEqual(got, []string{"newer", "NewServeMux"}) {
+		t.Errorf("Rank(new) = %v", got)
+	}
+	got = labels(Rank("ns", items, 0)) // word starts beat a scattered match, even a boosted one
+	if !reflect.DeepEqual(got, []string{"NewServeMux", "nested"}) {
+		t.Errorf("Rank(ns) = %v", got)
+	}
+}
+
+func TestSetKeepsTheRichestItem(t *testing.T) {
+	s := NewSet()
+	s.Add(Item{Label: "Open", Boost: 20})
+	s.Add(Item{Label: "Open", Kind: Function, Params: "(path string)", Boost: 30})
+	s.Add(Item{Label: "Open", Boost: 5})
+	it := s.Items()
+	if len(it) != 1 || it[0].Kind != Function || it[0].Params != "(path string)" || it[0].Boost < 30 {
+		t.Fatalf("Set = %+v", it)
+	}
+}
+
+func TestScanAndWordSet(t *testing.T) {
+	w := NewWordSet()
+	w.AddLine(`user.name = obj.items[0].count + f().size // x 42 ab`, -1)
+	w.AddLine(`user.email = user.name`, len("user.em"))
+	if w.Count["user"] != 3 || w.Count["name"] != 2 || w.Count["x"] != 0 || w.Count["42"] != 0 {
+		t.Errorf("counts = %v", w.Count)
+	}
+	if _, ok := w.Count["email"]; ok {
+		t.Error("the word at the caret was counted")
+	}
+	if !reflect.DeepEqual(w.Members["user"], map[string]int{"name": 2}) {
+		t.Errorf("members of user = %v", w.Members["user"])
+	}
+	if w.Members["items"]["count"] != 0 || w.Dotted["count"] != 1 || w.Dotted["size"] != 1 {
+		t.Errorf("dotted = %v, members = %v", w.Dotted, w.Members)
+	}
+}
+
+func TestKeywords(t *testing.T) {
+	if k := Keywords("Go"); !contains(k, "func") || !contains(k, "return") {
+		t.Errorf("Go keywords = %v", k)
+	}
+	if k := Keywords("TSX"); !contains(k, "interface") {
+		t.Errorf("TSX keywords = %v", k)
+	}
+	if Keywords("plaintext") != nil {
+		t.Error("plain text has keywords")
+	}
+}
+
+func TestGoEngine(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("needs the go command")
+	}
+	dir := t.TempDir()
+	write := func(name, src string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.com/m\n\ngo 1.22\n")
+	write("types.go", `package m
+
+type base struct{ ID int }
+
+// Store is embedded-aware.
+type Store struct {
+	base
+	Path   string
+	hidden bool
+}
+
+func (s *Store) Close() error { return nil }
+func (Store) Name() string   { return "" }
+
+const Limit = 10
+const Mark = '▎'
+`)
+	main := `package m
+
+import "strings"
+
+func run(limit int) {
+	s := &Store{}
+	n := 0
+	_ = strings.Fields("")
+	CURSOR
+	later := 1
+	_ = later
+}
+`
+	e := NewGoEngine()
+	ask := func(text string) GoResult {
+		src := strings.Replace(main, "CURSOR", text, 1)
+		off := strings.Index(main, "CURSOR") + len(text)
+		return e.Complete(context.Background(), GoRequest{Filename: filepath.Join(dir, "main.go"), Src: src, Offset: off})
+	}
+	byLabel := func(r GoResult) map[string]Item {
+		m := map[string]Item{}
+		for _, it := range r.Items {
+			m[it.Label] = it
+		}
+		return m
+	}
+
+	r := ask("s.")
+	if !r.OK || !r.Member {
+		t.Fatalf("s. = %+v", r)
+	}
+	m := byLabel(r)
+	for _, want := range []string{"Path", "hidden", "ID", "base", "Close", "Name"} {
+		if _, ok := m[want]; !ok {
+			t.Errorf("s. lacks %s: %v", want, labels(Rank("", r.Items, 0)))
+		}
+	}
+	if it := m["Close"]; it.Kind != Method || it.Params != "()" || it.Detail != "error" || !it.Call || it.HasParams() {
+		t.Errorf("Close = %+v", it)
+	}
+	if it := m["Path"]; it.Kind != Field || it.Detail != "string" {
+		t.Errorf("Path = %+v", it)
+	}
+
+	r = ask("strings.Fi")
+	m = byLabel(r)
+	if it := m["Fields"]; !r.Member || it.Params != "(s string)" || it.Detail != "[]string" || !it.HasParams() {
+		t.Errorf("strings.Fields = %+v", it)
+	}
+	if _, ok := m["explode"]; ok {
+		t.Error("unexported names of another package are listed")
+	}
+
+	r = ask("li")
+	m = byLabel(r)
+	if r.Member || !r.OK {
+		t.Fatalf("li = %+v", r)
+	}
+	for _, want := range []string{"limit", "s", "n", "run", "Store", "Limit", "strings", "len", "string"} {
+		if _, ok := m[want]; !ok {
+			t.Errorf("scope lacks %s", want)
+		}
+	}
+	if _, ok := m["later"]; ok {
+		t.Error("a local declared after the caret is listed")
+	}
+	if m["limit"].Boost <= m["Limit"].Boost || m["Limit"].Boost <= m["len"].Boost {
+		t.Errorf("locals, then the package, then builtins: %d %d %d", m["limit"].Boost, m["Limit"].Boost, m["len"].Boost)
+	}
+	if it := m["Mark"]; it.Detail != "= '▎'" {
+		t.Errorf("Mark = %+v", it)
+	}
+	if it := m["strings"]; it.Kind != Package || it.Detail != "strings" {
+		t.Errorf("strings = %+v", it)
+	}
+
+	// A sibling file changed in an editor but not saved.
+	r = e.Complete(context.Background(), GoRequest{
+		Filename: filepath.Join(dir, "main.go"),
+		Src:      strings.Replace(main, "CURSOR", "s.", 1),
+		Offset:   strings.Index(main, "CURSOR") + 2,
+		Overlay:  map[string]string{filepath.Join(dir, "types.go"): "package m\n\ntype Store struct{ Fresh int }\n"},
+	})
+	if m := byLabel(r); m["Fresh"].Kind != Field || m["Path"].Label != "" {
+		t.Errorf("overlay not used: %v", labels(Rank("", r.Items, 0)))
+	}
+}
+
+func labels(rs []Ranked) []string {
+	var out []string
+	for _, r := range rs {
+		out = append(out, r.Label)
+	}
+	return out
+}
+
+func contains(xs []string, x string) bool {
+	for _, s := range xs {
+		if s == x {
+			return true
+		}
+	}
+	return false
+}
+
+// TestGoEngineAnyOffset asks at every byte of a file, including before the
+// package clause and inside strings and comments: no position may panic.
+func TestGoEngineAnyOffset(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.go")
+	src := "// Package a.\npackage a\n\nimport \"fmt\"\n\nfunc f(x int) string {\n\ts := fmt.Sprint(x) // é\n\treturn s + \"ü\"\n}\n"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e := NewGoEngine()
+	e.Warm(context.Background(), path, src)
+	for off := 0; off <= len(src); off++ {
+		e.Complete(context.Background(), GoRequest{Filename: path, Src: src, Offset: off})
+	}
+	e.Complete(context.Background(), GoRequest{Filename: path, Src: "", Offset: 0})
+	e.Complete(context.Background(), GoRequest{Filename: path, Src: src, Offset: len(src) + 1})
+}

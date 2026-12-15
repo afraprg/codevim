@@ -174,6 +174,12 @@ func registerCommands(a *App) {
 		}
 	})
 	r.get("edit.escape").Hidden = true
+	add("edit.suggest", "Edit", "Show Suggestions", func(a *App) {
+		if a.focus == focusFind {
+			a.focus = focusEditor
+		}
+		a.openSuggest(true)
+	})
 
 	// --- files ---
 	add("file.new", "File", "New File", func(a *App) { a.newUntitled() })

@@ -20,6 +20,9 @@ var commandsAllowedInTerminal = map[string]bool{
 }
 
 func (a *App) handleKey(ev *tcell.EventKey) {
+	// Whatever the key did, the suggestion popup follows the caret (or
+	// closes when it has left the word).
+	defer a.refilterSuggest()
 	if a.pasting {
 		switch ev.Key() {
 		case tcell.KeyRune:
@@ -80,10 +83,14 @@ func (a *App) handleKey(ev *tcell.EventKey) {
 		a.focus = focusEditor
 	}
 
+	if a.focus == focusEditor && len(a.pendingSeq) == 0 && a.suggestKey(k) {
+		return
+	}
 	if isText && len(a.pendingSeq) == 0 {
 		if v := a.activeView(); v != nil && a.focus == focusEditor {
 			v.Type(r)
 			v.ScrollToCursor()
+			a.suggestTyped(r)
 		}
 		return
 	}
@@ -222,6 +229,9 @@ func (a *App) handleMouse(ev *tcell.EventMouse) {
 	a.mouse.rightDown = btn&tcell.Button2 != 0
 	if a.dialog != nil {
 		a.dialog.mouse(a, ev)
+		return
+	}
+	if a.suggestMouse(ev) {
 		return
 	}
 	// Wheel scrolling.

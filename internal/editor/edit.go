@@ -151,6 +151,39 @@ func (v *View) InsertText(text string) {
 	})
 }
 
+// Complete replaces, at every caret, the word before it with text (a
+// suggestion being accepted). With replaceWord the rest of the word after
+// the caret is replaced too. The caret ends caretBack bytes before the end
+// of the inserted text, so that it can land between "()". It is one undo
+// step.
+func (v *View) Complete(text string, replaceWord bool, caretBack int) {
+	v.transaction(KindOther, func() {
+		for i := range v.Cursors {
+			v.deleteSelection(i)
+			p := v.Cursors[i].Pos
+			line := v.Doc.Line(p.Line)
+			s, e := p.Col, p.Col
+			for s > 0 {
+				r, sz := utf8.DecodeLastRuneInString(line[:s])
+				if !buffer.IsWordRune(r) {
+					break
+				}
+				s -= sz
+			}
+			for replaceWord && e < len(line) {
+				r, sz := utf8.DecodeRuneInString(line[e:])
+				if !buffer.IsWordRune(r) {
+					break
+				}
+				e += sz
+			}
+			end := v.Doc.Replace(Pos{Line: p.Line, Col: s}, Pos{Line: p.Line, Col: e}, text).NewEnd
+			end.Col = max(end.Col-caretBack, s)
+			v.setCaret(i, end)
+		}
+	})
+}
+
 // Newline splits the line at every cursor with automatic indentation.
 func (v *View) Newline() {
 	v.transaction(KindOther, func() {

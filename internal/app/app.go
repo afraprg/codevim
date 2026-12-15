@@ -18,6 +18,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 
 	"codevim/internal/clipboard"
+	"codevim/internal/complete"
 	"codevim/internal/config"
 	"codevim/internal/editor"
 	"codevim/internal/keymap"
@@ -142,6 +143,15 @@ type App struct {
 	mouse mouseState
 	geo   geometry
 
+	suggest     *suggestState
+	suggestMem  map[string]int // accepted suggestions, by label: when
+	suggestTick int
+	wordIdx     map[string]*wordIndex // project identifiers, by extension
+	goEngine    *complete.GoEngine
+	goSeq       int
+	goCancel    context.CancelFunc
+	goWarmed    map[string]bool // package directories loaded ahead of time
+
 	hlTimerPending   bool
 	idleTimerPending bool
 
@@ -165,6 +175,10 @@ func New(o Options) (*App, error) {
 		done:      make(chan struct{}),
 		noSess:    o.NoSession,
 		started:   time.Now(),
+
+		suggestMem: map[string]int{},
+		wordIdx:    map[string]*wordIndex{},
+		goWarmed:   map[string]bool{},
 	}
 	if a.configDir == "" {
 		a.configDir = config.Dir()

@@ -242,13 +242,42 @@ real frames of every major screen to `<dir>/index.html`
 (`CODEVIM_UI_GALLERY_THEMES=midnight,daylight,contrast` for all themes) for
 reviewing visual changes side by side.
 
+## Code suggestions
+
+`internal/complete` ranks what can be typed at the caret; `app/suggest.go` is
+the popup. Candidates come from:
+
+* **Words** — identifiers in the document (with the kind its highlighting
+  gives them, and a bonus for being near the caret), in other open documents
+  of the same language, and in the project's files with the same extension
+  (counted once in the background, at most 3,000 files / 40 MB, and again
+  after a save). After `x.`, names that followed `x.` elsewhere come first,
+  so member suggestions work in any language.
+* **Keywords** of the language.
+* **The Go type checker**, for Go files: `go/types` checks the package being
+  edited, with the unsaved text of open files, on a background goroutine.
+  Imports (standard library, module packages, dependencies located with
+  `go list`) are checked once from source without function bodies and kept
+  until their files change. After `x.` it lists x's fields and methods,
+  promoted ones included; elsewhere, the names in scope at the caret (locals
+  declared before it, parameters, package declarations, imports, builtins),
+  each with its signature or type. The first request in a module takes a
+  second or two, so opening a Go file warms the cache; later ones take
+  10–20 ms.
+
+The word list is shown at once and the type checker's answer is merged in
+when it arrives (the popup's border says "loading types…" meanwhile). Matching
+is IDE-like: case-insensitive, by prefix or by the starts of the words in an
+identifier, with the first character at a word start; scores add the
+source's relevance and recently accepted suggestions.
+
 ## Extensibility
 
-Language intelligence (LSP, diagnostics, completion) is intentionally absent.
-The hooks it would need already exist: documents broadcast changes (an LSP
-client would subscribe and send `didChange`), commands are registered by ID,
-the renderer draws spans per line (diagnostics would add another span layer),
-and popups are generic list dialogs.
+Language servers (diagnostics, go to definition, refactorings) are out of
+scope. The hooks they would need already exist: documents broadcast changes
+(an LSP client would subscribe and send `didChange`), commands are registered
+by ID, the renderer draws spans per line (diagnostics would add another span
+layer), and suggestion sources are plain functions that return items.
 
 ## Acceptance criteria
 

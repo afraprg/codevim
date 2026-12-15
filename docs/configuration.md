@@ -16,6 +16,7 @@ insert_spaces = true
 detect_indentation = true
 word_wrap = false
 trim_trailing_whitespace = false
+suggestions = true        # code suggestions while typing; Ctrl+Space always shows them
 
 [appearance]
 theme = "midnight"        # midnight, daylight, contrast, or themes/<name>.toml
