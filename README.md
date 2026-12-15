@@ -1,0 +1,220 @@
+<h1 align="center">codevim</h1>
+
+<p align="center">
+  <b>A code editor for the terminal that works like the IDE you already know.</b><br>
+  GoLand's shortcuts, a project explorer, multiple carets, project search and a terminal panel,<br>
+  in one small binary. No modes to learn: you type, and it types.
+</p>
+
+<p align="center">
+  macOS, Linux, Windows and FreeBSD &nbsp;·&nbsp; Intel and ARM &nbsp;·&nbsp; no dependencies
+  &nbsp;·&nbsp; <a href="https://github.com/afraprg/codevim/releases">Release notes</a>
+</p>
+
+![codevim with the project explorer on the left showing git changes, main.go and store.go side by side, and the terminal panel below with git status and go test output](docs/images/hero.png)
+
+<p align="center"><i>A Go project in codevim: the explorer marks changed (M) and new (U) files, two files sit side by side, and <code>go test</code> runs in the terminal panel underneath.</i></p>
+
+### See it in 30 seconds
+
+<p align="center">
+  <img src="docs/images/demo.gif" width="760" alt="Recording: searching for main.go, renaming mux to router with three carets, finding a TODO in the project, splitting the view, copying a file in the explorer and undoing it, then running git status and go test in the terminal panel">
+</p>
+
+<p align="center"><i>Find a file, rename a variable with three carets, search the project, split the view, copy a file and undo it, then run the tests. Recorded from the real app; the keys pressed are shown at the bottom.</i></p>
+
+## Why codevim
+
+**⌨️ The shortcuts are already in your fingers.** Ctrl+Shift+N finds a file, Alt+J adds
+the next occurrence to the selection, Ctrl+D duplicates a line, Ctrl+/ comments it out.
+codevim uses GoLand's keys (and the Cmd versions on macOS), so there is nothing to
+relearn and nothing to switch off.
+
+**⚡ Starts like a command, works like an IDE.** It opens a 10,000-line file and draws it
+in under 7 ms, stays instant in files with 100,000 lines, and uses no CPU while you
+think. Run it over SSH, inside tmux, or next to your shell.
+
+**🗂️ A project explorer that does real file work.** Create, rename, move and delete
+files; drag them between folders; cut, copy and paste them; select several at once.
+Changed and new files are marked from git. Made a mistake? **Ctrl+Z** undoes it, even a
+delete.
+
+**🔍 Find anything.** A fuzzy file finder that learns which files you open, find and
+replace with regular expressions, search across the whole project (with ripgrep when
+it's installed), and a command palette for every action.
+
+**🖥️ A terminal next to your code.** Run tests, git or your dev server in a panel under
+the editor, with your own shell and colours. One key moves between them.
+
+**🛟 Hard to lose work.** Saves are atomic and keep file permissions. codevim asks before
+closing unsaved files, notices when a file changes on disk, and keeps a recovery copy
+of unsaved changes if it's killed. Your terminal is always restored.
+
+**🎨 At home in any terminal.** Dark, light and high-contrast themes, or your own. True
+colour, 256 and 16 colours. Copy and paste work over SSH too.
+
+## Made for days like this
+
+- Fix a config file on a server over SSH without remembering a single Vim command.
+- Rename a variable in three places at once with Alt+J, the way you do in GoLand.
+- Keep `go test` in the terminal panel while you edit the file it covers.
+- Tidy a project: select five files, drag them into a new folder, and undo it if you
+  change your mind.
+
+## Install
+
+**Download a release.** Pick the archive for your system on the
+[releases page](https://github.com/afraprg/codevim/releases/latest), unpack it and put
+`codevim` on your `PATH`. On a Mac with Apple Silicon:
+
+```bash
+tar -xzf codevim_*_darwin_arm64.tar.gz
+```
+
+```bash
+sudo mv codevim_*_darwin_arm64/codevim /usr/local/bin/
+```
+
+The binary isn't notarized, so macOS may refuse to open a downloaded copy the first time.
+Clear the download flag once:
+
+```bash
+xattr -d com.apple.quarantine /usr/local/bin/codevim
+```
+
+**Or build it** with Go 1.25 or newer:
+
+```bash
+git clone https://github.com/afraprg/codevim && cd codevim && make install
+```
+
+## Getting started
+
+```bash
+codevim                  # the current directory, where you left off
+codevim ~/src/project    # a project
+codevim main.go:42       # a file, at line 42
+codevim -n               # start fresh, without restoring the last session
+```
+
+These shortcuts get you most of the way. Everything else is in the command palette, and
+**Ctrl+K H** lists every key.
+
+| To | Linux and Windows | macOS |
+|---|---|---|
+| Run any command | F1, Ctrl+Shift+A | F1, Cmd+Shift+A |
+| Open a file by name / a recent file | Ctrl+Shift+N, Ctrl+P / Ctrl+E | Cmd+Shift+O, Ctrl+P / Cmd+E |
+| Find / replace / find in project | Ctrl+F / Ctrl+R / Ctrl+Shift+F | Cmd+F / Cmd+R / Cmd+Shift+F |
+| Go to line | Ctrl+G | Cmd+L |
+| Save / save all | Ctrl+S / Ctrl+K S | Cmd+S / Ctrl+K S |
+| Duplicate / delete / comment a line | Ctrl+D / Ctrl+Y / Ctrl+/ | Cmd+D / Cmd+Backspace / Cmd+/ |
+| Move a line up / down | Alt+Shift+↑ / ↓ | Alt+Shift+↑ / ↓ |
+| Select the next occurrence / all of them | Alt+J / Ctrl+Alt+Shift+J | Ctrl+G / Ctrl+Cmd+G |
+| Add a caret above / below | Ctrl+K [ / Ctrl+K ] | Ctrl+K [ / Ctrl+K ] |
+| Show the explorer / the terminal | Alt+1 / Alt+F12, Ctrl+` | Cmd+1 / Alt+F12, Ctrl+` |
+| Split right / down, next pane | Ctrl+K \ / Ctrl+K -, Ctrl+K O | same |
+| Open the context menu | right-click, Shift+F10 | right-click, Shift+F10 |
+
+Every Cmd shortcut also works with Ctrl, because most Mac terminals keep Cmd for
+themselves.
+
+**A Ctrl+Shift shortcut does the wrong thing?** Some terminals (macOS Terminal, GNOME
+Terminal, tmux without `extended-keys`) send Ctrl+Shift+F as Ctrl+F. codevim notices,
+says so in the status bar, and its hints show a key that works instead, usually a
+**Ctrl+K** sequence: press Ctrl+K, then the letter. In iTerm2, turn on **Report keys
+using CSI u**; kitty, WezTerm, Ghostty, Alacritty and Windows Terminal work as they are.
+`codevim --keys` shows what your terminal sends. More in
+[docs/keybindings.md](docs/keybindings.md).
+
+## The explorer
+
+Press **Alt+1** (Cmd+1 on macOS) to move between the explorer and the editor.
+
+- **Files:** N makes a new file (type `a/b/new.go` to make the folders too),
+  Shift+N a folder, R renames, Delete deletes. Right-click for everything else: open in
+  a split, copy the path, reveal in Finder or your file manager, find in this folder.
+- **Several at once:** Shift+click or Shift+↑↓ selects a range, Ctrl+click picks
+  single items, Ctrl+A selects everything.
+- **Move and copy:** drag files onto a folder to move them, or hold Alt to copy. Or use
+  Ctrl+X, Ctrl+C and Ctrl+V. Drop files from Finder onto codevim to copy them into the
+  selected folder.
+- **Undo:** Ctrl+Z undoes the last file operation and Ctrl+Shift+Z redoes it. Deleted
+  files wait in codevim's trash for 7 days, so a delete can be undone too.
+- **Git:** changed files are marked M, new files U, and the branch is in the status
+  bar.
+
+## Make it yours
+
+Settings, key bindings and themes are plain TOML files in `~/.config/codevim/`, all
+optional. **Open Settings** in the command palette (or Ctrl+Alt+S) creates a commented
+template:
+
+```toml
+[editor]
+tab_width = 4
+word_wrap = false
+
+[appearance]
+theme = "daylight"        # midnight, daylight, contrast, or your own
+```
+
+Any key can be changed in `keybindings.toml`, and a theme can extend a built-in one and
+change only a few colours. See [docs/configuration.md](docs/configuration.md).
+
+## Questions
+
+**Is it a Vim?** No. There are no modes: you type and the text goes in, you select with
+Shift and the mouse. The name is about where it lives: in your terminal, next to `vim`.
+
+**Does it have autocomplete or go to definition?** No, and it won't. codevim is a fast
+editor, not a language server client. No LSP, debugger, git commands, plugins or Vim
+modes, by design.
+
+**Does it work over SSH and in tmux?** Yes. Copy and paste go through your local
+clipboard (OSC 52) when the server has no clipboard tool. In tmux, set
+`extended-keys on` to get the Ctrl+Shift shortcuts.
+
+**Does it work on Windows?** Yes, in Windows Terminal. Everything works except the
+terminal panel, which needs a Unix pseudo-terminal.
+
+**Which languages are highlighted?** Go, Python, JavaScript and TypeScript, Rust, Java,
+C and C++, C#, Ruby, PHP, HTML, CSS, JSON, YAML, TOML, Markdown, SQL, shell scripts,
+Dockerfiles, Makefiles and about 250 more. codevim picks the language from the file
+name, the extension or the `#!` line.
+
+**Can it open big files?** Yes. Editing stays instant in files with 100,000 lines, and a
+10 MB file needs about 23 MB of memory. Above 4 MB, highlighting is turned off (you
+can raise the limit).
+
+## Privacy
+
+codevim never connects to the internet. There's no account, telemetry or update check.
+The only programs it starts are `git` (for the explorer's markers), `rg` (if you have
+it, for project search), your clipboard tool (`pbcopy`, `wl-copy`, `xclip`…) and, in
+the terminal panel, your shell.
+
+## Uninstall
+
+Delete the `codevim` binary. To also remove your settings, sessions and the trash of
+deleted files, delete `~/.config/codevim` and `~/.local/state/codevim` (on Windows,
+`%AppData%\codevim` and `%LocalAppData%\codevim`).
+
+## Known limitations
+
+- The terminal panel is not available on Windows.
+- Files are read as UTF-8, with or without a BOM. Other encodings and binary files are
+  refused rather than corrupted.
+- In big files, an edit that changes how *earlier* lines are highlighted (typing `*/` to
+  close a comment opened above) is corrected after a 600 ms pause.
+- Cmd shortcuts on macOS only arrive in terminals that pass Cmd through (kitty or
+  WezTerm set up for it). The Ctrl versions always work.
+
+## For developers
+
+codevim is written in Go, with no cgo and no runtime dependencies. To build it, run the
+tests, re-record the pictures above or read how it works, start with
+[docs/README.md](docs/README.md).
+
+## License
+
+codevim is released under the [MIT License](LICENSE).

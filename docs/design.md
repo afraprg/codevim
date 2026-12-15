@@ -1,0 +1,272 @@
+# codevim design
+
+`codevim` is a non-modal terminal code editor written in Go. It aims for the
+editing ergonomics of a desktop IDE (GoLand-style shortcuts, tabs, a project
+tree, fuzzy file search, project-wide search) with the footprint of a small
+terminal tool: one static binary, no daemons, no language servers.
+
+## Libraries
+
+| Concern | Choice | Why |
+|---|---|---|
+| Terminal I/O | `github.com/gdamore/tcell/v2` | Cell-level double buffering (only changed cells are written), mouse, bracketed paste, focus events, true-color with automatic down-sampling to 256/16 colors, Windows console support, and it enables the kitty/`modifyOtherKeys`/win32-input keyboard protocols automatically when the terminal supports them. It also ships a simulation screen used by the UI tests. |
+| Highlighting | `github.com/alecthomas/chroma/v2` | Pure Go, ~280 lexers including every language in the requirements, filename/MIME matching. |
+| Config | `github.com/BurntSushi/toml` | Small, strict, reports undecoded (unknown) keys so we can warn about typos. |
+| Integrated terminal | `github.com/creack/pty` + `github.com/hinshun/vt10x` | PTY spawn/resize plus a VT100/xterm state machine. Unix only; the panel reports "unsupported" on Windows. |
+| Unicode | `github.com/rivo/uniseg` (already a tcell dependency) | Grapheme clusters and display widths. |
+
+Written in-house because they are small and dependency-free: fuzzy matching,
+`.gitignore` matching, clipboard integration (pbcopy / wl-copy / xclip / xsel /
+clip.exe / OSC 52 / internal fallback), and the native project search.
+
+`bubbletea`/`tview` were rejected: both add a widget/update model on top of
+tcell that makes precise per-cell rendering and key handling harder, not easier.
+
+## Package layout
+
+```
+cmd/codevim          CLI parsing (file[:line[:col]], dirs, --help, --version), panic-safe startup
+internal/buffer      Text storage (line array), positions, Unicode helpers (graphemes, widths, words, wrapping)
+internal/editor      Document (buffer + undo history + metadata), View (cursors, selections, scroll),
+                     every editing operation, in-file search/replace. No terminal dependency.
+internal/syntax      Language detection, chroma → token-kind mapping, background tokenizer with per-line cache
+internal/keymap      Chord parsing/normalization (tcell events → "ctrl+shift+z"), sequences ("ctrl+k f"),
+                     platform default keymaps, user overrides, conflict detection
+internal/config      config.toml, platform config/state directories
+internal/theme       Built-in themes (midnight, daylight, contrast) and user themes from themes/*.toml
+internal/workspace   Lazy file tree, .gitignore matcher, git status
+internal/search      Fuzzy matcher, project file listing, concurrent project text search (+ ripgrep)
+internal/clipboard   System clipboard with fallbacks
+internal/session     Per-project session and recent-files persistence
+internal/termpanel   PTY-backed terminal emulator panel
+internal/app         The tcell application: event loop, command registry, layout/splits, tabs, explorer,
+                     dialogs, find bar, command palette, rendering
+```
+
+The editing engine (`buffer`, `editor`) never imports tcell. Everything a key
+does is an `editor` method that can be unit-tested with plain strings.
+
+## Text representation
+
+Options considered:
+
+* **Piece table** – cheap inserts and natural undo, but line indexing needs an
+  extra balanced tree (VS Code's "piece tree") to be fast. Substantial code.
+* **Rope** – good asymptotics everywhere, most complex to get right.
+* **Gap buffer** – great for one cursor, poor for multiple cursors far apart and
+  still needs a line index.
+* **Array of lines** (chosen) – `[]string`, one entry per line, without the
+  newline.
+
+Why lines: rendering, highlighting, cursor movement, line operations (move,
+duplicate, comment) and search all work line by line, so a line array makes
+nearly every operation `O(line length)`. Inserting/removing lines is a `memmove`
+of pointers (16 bytes × lines): about 1–2 ms for a million-line file, which is
+acceptable for an interactive edit. Loading is fast because every line is a
+substring of the file contents (no copies). Edited lines get their own
+allocation. Positions are `(line, byte offset)`; cursor motion steps over
+grapheme clusters, and display columns are computed with tab expansion and
+East-Asian/emoji widths.
+
+Trade-off accepted: a single 500 MB line would be slow to edit. That is outside
+the target workload (source code).
+
+## Documents, views, history
+
+* `Document` owns the buffer, path, line ending (LF/CRLF, detected on load and
+  preserved on save), BOM flag, undo history and a version counter. It
+  notifies registered listeners about each change.
+* `View` is one editor tab in one pane: cursors (each with anchor/selection and
+  a sticky "goal" column), scroll position, options. Several views can show the
+  same document (split panes); every change is broadcast so each view shifts its
+  own cursors and scroll offset.
+* Multiple cursors: every edit is applied cursor by cursor through
+  `Document.Replace`; the change broadcast keeps the other cursors correct, so
+  there is no special multi-cursor arithmetic. Overlapping cursors are merged.
+* Undo history stores groups of `{start, oldText, newText}` changes plus the
+  cursor state before/after. Consecutive typing or deletion merges into one
+  group until a pause (1 s), a word boundary, a cursor jump, or a different kind
+  of edit. Compound commands (paste, move line, replace all, multi-cursor
+  typing) are always a single group. Undoing back to the saved state clears the
+  modified marker.
+* Saving writes to a temp file in the same directory, fsyncs, preserves the
+  file mode, then renames over the original (atomic on POSIX). If the rename is
+  not possible (e.g. cross-device or Windows locking) it falls back to an
+  in-place write.
+
+## Syntax highlighting
+
+Chroma tokenizes whole strings, does not expose its lexer state, and its
+regex lexers are slow (about 0.8 MB/s for Go: a 10k-line file takes ~220 ms).
+Re-lexing the whole document after every edit is therefore not an option for
+large files. The strategy:
+
+1. Tokens are converted into per-line spans (`start, end, kind`) and cached
+   per document.
+2. On edit, the cache is shifted (lines inserted/removed) so unaffected lines
+   keep their colors immediately, and the edited lines are re-lexed on the spot
+   in isolation (cheap; a line inside a block comment or multi-line string
+   keeps that color).
+3. After a 40 ms debounce a background job re-lexes a snapshot. Documents up to
+   32 KiB are re-lexed completely. Larger documents are re-lexed
+   **incrementally** (`syntax.Retokenize`): lexing restarts at the nearest line
+   above the edit that looks like a top-level declaration in column 0 and does
+   not follow a string or comment; the unchanged lines between that point and
+   the edit must reproduce the cached spans exactly (otherwise an earlier
+   restart line is tried), and lexing stops at the first top-level line after
+   the edit where the output agrees with the cache again. Because lexers look
+   ahead across line breaks (`name(?=\s*\()`), the nearest non-blank line
+   above the edit is always re-lexed. A typical edit re-lexes 5–20 lines
+   (0.5 ms instead of 220 ms for the 10k-line file).
+4. Incremental results are exact for ordinary typing (verified by randomized
+   tests against a complete lex in Go, Python and JavaScript), but an edit can
+   change how *earlier* lines lex — typing `*/` that closes a comment opened
+   above, or a quote that terminates a string Chroma had treated as
+   unterminated. So once the user pauses for 600 ms, documents that were
+   updated incrementally are re-lexed completely in the background.
+5. Jobs run on at most two goroutines, are cancelled by newer edits (the
+   context is checked while iterating tokens), and results are dropped if the
+   document changed meanwhile. A lexer panic disables highlighting for that
+   pass instead of crashing. Files above `max_highlight_bytes` (default 4 MiB)
+   are shown without highlighting.
+
+Rendering only touches visible lines, so per-frame cost is proportional to the
+window size, not the file size.
+
+## Event loop and concurrency
+
+All UI state is owned by one goroutine running `screen.PollEvent()`. Background
+work (highlighting, file listing, project search, git status, clipboard reads
+are synchronous but bounded with a timeout, terminal output) never touches UI
+state; it posts a closure event (`app.post(func())`) that runs on the loop.
+Each job has a context; replacing or closing its owner cancels it. Redraws are
+coalesced: the loop only draws when no other event is pending, so pastes and
+key repeats don't render every intermediate state. When idle the process blocks
+in `PollEvent` and uses no CPU.
+
+The terminal is restored on normal exit, on panics (recovered in `App.Run`,
+which writes modified buffers to `<file>.codevim-recovered`, calls
+`screen.Fini()` and returns the stack to `main`), and on SIGTERM/SIGHUP/SIGINT
+(same recovery files, no prompts). End-to-end tests run the real binary in a
+pseudo-terminal and check that the alternate screen is left in each case.
+
+## Keyboard
+
+See [keybindings.md](keybindings.md). Summary: every action is a registered
+command; keys map to command IDs through a keymap that supports chords and
+two-key sequences. Defaults are platform-specific (macOS/Linux) and each
+shortcut that needs a modern keyboard protocol has a legacy-safe alternative,
+usually a `Ctrl+K <key>` sequence. The command palette (`F1`, `Ctrl+Shift+A`,
+`Ctrl+K A`) reaches every command.
+
+Before tcell takes the terminal, `internal/termcaps` sends the kitty flags
+query (`CSI ? u`), XTQMODKEYS (`CSI ? 4 m`) and primary device attributes
+(`CSI c`, which every terminal answers and so ends the wait early; 150 ms cap).
+Without kitty or modifyOtherKeys, `keymap.Chord.Legacy` decides which bindings
+the terminal can deliver: hints, menus and the status bar show those, and a
+Ctrl+letter whose Ctrl+Shift twin is bound triggers a one-time status tip. A
+chord that no legacy byte sequence can produce (checked exhaustively in
+`TestLegacyBytesDecodeToLegacyChords`) proves extended reporting works, which
+covers terminals that ignore the query. `codevim --keys` shows the result and
+every decoded key.
+
+## Search
+
+* **Quick file search**: the project file list is built once in the background
+  (respecting `.gitignore`, hidden-file and exclude settings) and refreshed on
+  explorer refresh/create/delete. Matching is an fzf-style subsequence scorer:
+  bonuses for word/path boundaries, camelCase humps, consecutive runs and
+  basename hits; recent files get a boost.
+* **In-file search**: literal or regex, case-sensitive/insensitive, whole word;
+  matches are computed per document version and highlighted in view.
+* **Project search**: uses `rg` when installed (`--null --line-number
+  --column`), otherwise a bounded worker pool (`min(8, NumCPU)`) over the file
+  list, skipping binary files (NUL in the first 8 KiB) and files over 8 MiB.
+  Results stream into the dialog; closing it or typing a new query cancels the
+  previous search.
+
+## Configuration
+
+`config.toml`, `keybindings.toml` and `themes/*.toml` live in the config
+directory:
+
+* Linux and macOS: `$XDG_CONFIG_HOME/codevim`, or `~/.config/codevim`
+* Windows: `%AppData%\codevim`
+* `CODEVIM_CONFIG_DIR` overrides all of them.
+
+Session state (open files, cursors, explorer state, recent files) lives in
+`$XDG_STATE_HOME/codevim` (default `~/.local/state/codevim`; `%LocalAppData%`
+on Windows). Missing files mean defaults; unknown keys produce a warning in the
+status bar instead of an error.
+
+## Visual language
+
+The interface is drawn from three ideas, implemented once in
+`internal/app/chrome.go`, so every surface says the same thing the same way:
+
+* **One accent, one meaning.** A thin accent bar (`▎`) marks the current
+  thing in the area that has the keyboard: the active tab, the explorer
+  cursor row, the selected row of a list or menu. In an unfocused pane the
+  tab's bar is grey, so in a split you can see where typing will go.
+  The explorer title takes the accent colour while the explorer has focus.
+* **Floating surfaces sit on a shadow.** Dialogs and menus darken the cells
+  right of and below them (the text underneath stays), which separates them
+  from the code without a heavy frame. Dialog buttons are solid chips,
+  right-aligned; the focused one is filled with the accent, or with the
+  danger colour when it throws something away (Delete, Discard). The safe
+  choice is the default.
+* **Chrome never costs a column.** Scroll thumbs are drawn on a border or
+  divider that is already there, indent guides in the tree's own indent.
+  Sidebar, tab bar and status bar share one background so the editor is the
+  only bright surface.
+
+The terminal panel follows the same rules. Its header reads
+`TERMINAL  <shell or the title the shell set>`, takes the accent colour while
+the shell has the keyboard, and on the right says how to leave or enter with
+the keyboard (`Alt+F12 hide` / `Alt+F12 focus`) next to a `×` that hides the
+panel. The header is also the resize handle. Without the keyboard the shell's
+caret is a grey block. When the shell exits, its output is dimmed and kept, an
+`exited` chip appears, and a Restart button (also *View: Restart Terminal*)
+starts a new one; clicking the old output does not discard it. Shell colours
+come from the theme (`terminal.ansi0`–`15`), so output is readable on the
+light theme; there, "white" text is drawn dark on the panel but stays white on
+a coloured background. 24-bit colours are passed through.
+
+Layout adapts instead of clipping: the sidebar takes at most 30% of a narrow
+terminal until you drag it; the status bar drops encoding, line ending and
+indentation (in that order) before it shortens the file path, and never drops
+the caret position; the start screen loses its spacing, then its header.
+
+`CODEVIM_UI_GALLERY=<dir> go test ./internal/app -run TestUIGallery` renders
+real frames of every major screen to `<dir>/index.html`
+(`CODEVIM_UI_GALLERY_THEMES=midnight,daylight,contrast` for all themes) for
+reviewing visual changes side by side.
+
+## Extensibility
+
+Language intelligence (LSP, diagnostics, completion) is intentionally absent.
+The hooks it would need already exist: documents broadcast changes (an LSP
+client would subscribe and send `didChange`), commands are registered by ID,
+the renderer draws spans per line (diagnostics would add another span layer),
+and popups are generic list dialogs.
+
+## Acceptance criteria
+
+Targets, and the numbers measured on an Apple M1 Pro (Go 1.27, `go test
+-bench`, simulation screen for UI benchmarks, a pseudo-terminal for the
+binary):
+
+| Area | Criterion | Measured |
+|---|---|---|
+| Startup | `codevim --version` < 20 ms | 8.7 ms (median of 20 runs, incl. process spawn) |
+| Startup | Open a 10k-line Go file and draw the first frame < 50 ms | 6.7 ms (`BenchmarkStartup`) |
+| Memory | Opening a 10 MB source file adds < 3× its size | RSS 18 MB → 41.5 MB (≈2.3×) |
+| Typing | Insert a character into a 100k-line document (history, listeners) < 50 µs | 0.4 µs (`BenchmarkTypeInLargeDocument`) |
+| Typing | Key event → edit → full frame, 100k-line document | 1.0 ms (`BenchmarkKeystroke`) |
+| Highlighting | Re-highlight after an edit in a 10k-line Go file | 0.56 ms incremental vs 221 ms full (`BenchmarkRetokenizeEdit`, `BenchmarkTokenizeGo`) |
+| Rendering | Full redraw of a 200×60 window with highlighting < 2 ms | 1.1 ms (`BenchmarkRenderFrame`) |
+| Scrolling | Page-down through a 100k-line file, per frame < 2 ms | 1.1 ms (`BenchmarkScroll`) |
+| Project search | Native search of 5,000 files (~55 MB) < 1 s | 0.25 s (`BenchmarkProjectSearch`) |
+| File search | Fuzzy-rank 50,000 paths | 4.3 ms (`BenchmarkFuzzyRank`) |
+| Idle CPU | 0% when no input | 0.00 s CPU over 3 s idle (small and 10 MB files) |
+| Robustness | Terminal restored after quit, panic, SIGTERM; race-free | e2e PTY tests; `go test -race ./...` clean; no goroutine leaks across open/close cycles |

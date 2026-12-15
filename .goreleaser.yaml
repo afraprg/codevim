@@ -1,0 +1,44 @@
+# GoReleaser configuration (https://goreleaser.com). `make dist` builds the
+# same archives without GoReleaser.
+version: 2
+
+project_name: codevim
+
+before:
+  hooks:
+    - go mod tidy
+    - go vet ./...
+    - go test -short ./...
+
+builds:
+  - id: codevim
+    main: ./cmd/codevim
+    binary: codevim
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X codevim/internal/app.Version={{.Version}}
+    goos: [linux, darwin, windows, freebsd]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: freebsd
+        goarch: arm64
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - LICENSE
+      - docs/*
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc

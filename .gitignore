@@ -1,0 +1,7 @@
+/codevim
+/codevim.exe
+/dist/
+*.codevim-recovered
+*.test
+*.out
+/.claude/
