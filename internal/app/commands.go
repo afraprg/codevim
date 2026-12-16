@@ -509,11 +509,7 @@ func (a *App) reloadConfig() {
 	if a.theme == nil {
 		a.setTheme(themeBefore)
 	}
-	if a.cfg.Editor.MouseEnabled {
-		a.screen.EnableMouse()
-	} else {
-		a.screen.DisableMouse()
-	}
+	a.terminalModes()
 	for _, ds := range a.docs {
 		ds.hl.MaxBytes = a.cfg.Editor.MaxHighlightBytes
 		ds.hlDirty = true

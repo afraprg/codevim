@@ -35,12 +35,23 @@ type harness struct {
 
 func newHarness(t testing.TB, root string, files ...FileArg) *harness {
 	t.Helper()
+	return newHarnessOn(t, root, nil, files...)
+}
+
+// newHarnessOn is newHarness with the editor drawing on wrap(s) instead of
+// the simulation screen s itself.
+func newHarnessOn(t testing.TB, root string, wrap func(tcell.SimulationScreen) tcell.Screen, files ...FileArg) *harness {
+	t.Helper()
 	s := tcell.NewSimulationScreen("UTF-8")
+	var screen tcell.Screen = s
+	if wrap != nil {
+		screen = wrap(s)
+	}
 	if root == "" {
 		root = t.TempDir()
 	}
 	a, err := New(Options{
-		Root: root, Files: files, NoSession: true, Screen: s,
+		Root: root, Files: files, NoSession: true, Screen: screen,
 		ConfigDir: t.TempDir(), StateDir: t.TempDir(), GOOS: "linux",
 	})
 	if err != nil {

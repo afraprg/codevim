@@ -147,6 +147,15 @@ changes, even when the frame ends with the content it had; without the
 buffer every visible character was written to the terminal again on every
 keystroke, scroll step and background update (about 15 KB a frame).
 
+The terminal modes CodeVim needs (bracketed paste, focus reports, mouse button
+and drag reports) are asked for at start-up, after "Reload Settings", on every
+focus-in, and 200 ms after a resize stops, together with a full redraw. A
+terminal can drop them on its own: Termvim resynchronises a pane after a
+resize by resetting it and replaying its copy of the screen, and its replay
+switched mouse reporting off (it sets each mouse mode on or off in turn, and
+switching any of them off switches reporting off), so the mouse stopped
+working and the wheel sent arrow keys that moved the caret.
+
 ## Event loop and concurrency
 
 All UI state is owned by one goroutine running `screen.PollEvent()`. Background

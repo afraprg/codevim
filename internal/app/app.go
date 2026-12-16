@@ -131,7 +131,8 @@ type App struct {
 	filesAgain   bool // list again when the running listing ends
 	filesStale   bool // other programs may have changed the project: list again on next use
 	gitLoading   bool
-	gitAgain     bool // read the git status again when the running read ends
+	gitAgain     bool        // read the git status again when the running read ends
+	resizeTimer  *time.Timer // redraws and asks for the terminal modes again once a resize settles
 	filesWaiters []func()
 	// onFilesListed runs after every listing; an open file picker uses it
 	// to show files that appeared since it opened.
@@ -246,11 +247,7 @@ func New(o Options) (*App, error) {
 		return nil, err
 	}
 	a.screen = newFrameScreen(s)
-	s.EnablePaste()
-	s.EnableFocus()
-	if a.cfg.Editor.MouseEnabled {
-		s.EnableMouse(tcell.MouseButtonEvents | tcell.MouseDragEvents)
-	}
+	a.terminalModes()
 	s.SetTitle("codevim — " + filepath.Base(a.root))
 	a.clip = clipboard.New(func(text string) { s.SetClipboard([]byte(text)) })
 	a.recent = session.LoadRecent(a.stateDir)
@@ -457,6 +454,7 @@ func (a *App) handleEvent(ev tcell.Event) {
 		e.fn()
 	case *tcell.EventResize:
 		a.screen.Sync()
+		a.settleResize()
 	case *tcell.EventKey:
 		a.handleKey(e)
 	case *tcell.EventMouse:
@@ -476,12 +474,52 @@ func (a *App) handleEvent(ev tcell.Event) {
 			// is listed again when something next needs the list, not
 			// on every switch of windows (12,000 files take a fifth
 			// of a second).
+			a.terminalModes()
 			a.checkDisk()
 			a.checkExternalChanges()
 			a.filesStale = a.filesLoaded || a.filesLoading
 			a.refreshGit()
 		}
 	}
+}
+
+// terminalModes asks the terminal for what CodeVim needs from it: bracketed
+// paste, focus reports and, unless switched off in the settings, mouse
+// button and drag reports.
+//
+// It runs again on focus-in and once a resize has settled, because a terminal
+// can lose these modes on its own. Termvim resynchronises a pane after a
+// resize, and when it attaches one, by resetting it and replaying its copy of
+// the screen. The replay turns each mouse mode on or off in turn, and turning
+// any of them off turns mouse reporting off, so the mouse stopped working and
+// the wheel moved the caret.
+func (a *App) terminalModes() {
+	a.screen.EnablePaste()
+	a.screen.EnableFocus()
+	if a.cfg.Editor.MouseEnabled {
+		a.screen.EnableMouse(tcell.MouseButtonEvents | tcell.MouseDragEvents)
+	} else {
+		a.screen.DisableMouse()
+	}
+}
+
+// resizeSettle is how long the terminal must keep its size before the modes
+// are asked for again and the screen is redrawn whole. Termvim waits 40 ms
+// before it resizes the PTY and then replays the screen.
+const resizeSettle = 200 * time.Millisecond
+
+// settleResize redraws the screen and asks for the terminal modes again
+// once resizing stops (see terminalModes).
+func (a *App) settleResize() {
+	if a.resizeTimer != nil {
+		a.resizeTimer.Stop()
+	}
+	a.resizeTimer = time.AfterFunc(resizeSettle, func() {
+		a.postQuiet(func() {
+			a.terminalModes()
+			a.screen.Sync()
+		})
+	})
 }
 
 // crash handles a panic of the event loop. The user's terminal comes back
