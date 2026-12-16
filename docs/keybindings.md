@@ -157,6 +157,7 @@ false` stops it opening by itself.
 | Extract method (Go) | Ctrl+Alt+M | Cmd+Alt+M, Ctrl+Alt+M | Ctrl+K Shift+M |
 | Inline (Go) | Ctrl+Alt+N | Cmd+Alt+N, Ctrl+Alt+N | Ctrl+K Shift+I |
 | Change signature (Go) | Ctrl+F6 | Cmd+F6, Ctrl+F6 | Ctrl+K Shift+S |
+| Safe delete (Go) | Alt+Delete | Cmd+Delete | Ctrl+K Shift+D |
 
 Back and forward move through the places you jumped from: declarations,
 usages, Go to Line and Find in Project results. Usages always open in a
@@ -172,6 +173,18 @@ renames the ticked ones. Open files are changed in the editor (save them as
 usual); other files are rewritten on disk. **Ctrl+Z** in any changed file
 undoes the rename in all of them, and **Ctrl+Shift+Z** redoes it. Shift+F6
 with no name at the caret renames the file instead.
+
+Safe Delete deletes the declaration of the function, method, type,
+field, interface method, variable, constant or parameter at the caret,
+as GoLand's Alt+Delete does (which is why Alt+Delete no longer deletes
+the next word on Linux; Ctrl+Delete still does). When nothing uses it,
+it asks once and deletes it with its comment; a type goes with its
+methods, a parameter with its argument at every call, and imports that
+nothing needs any more go too. When something uses it, View Usages lists
+them, and Delete Anyway deletes it all the same. A local variable whose
+value has calls keeps them (`n := load()` becomes `load()`), and in a
+const group the next constant gets the value it was repeating. One
+Ctrl+Z undoes it.
 
 Change Signature opens a dialog for the function or method at the caret
 (on its declaration or any call): its name, a table of parameters (name,

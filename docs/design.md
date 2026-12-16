@@ -336,6 +336,29 @@ document's version after it and each file's content before and after, so
 that undo in any of the documents, while its last change is the rename,
 undoes it everywhere (skipping files changed since), and redo redoes it.
 
+## Safe Delete
+
+Go only. The name's uses are found and the packages checked as for
+Inline. What is removed depends on the declaration: a function or method
+(with the comment lines above it and a blank line), a type (its spec, or
+its whole declaration, and every method whose receiver names it, in any
+file of the package), a struct field or interface method (its line, or
+its name from a shared `a, b int`), a var or const (its spec or
+declaration, or its name and value from a list, or `_` in place of a name
+whose value is one multi-value call), a `:=` name (its statement, or `_`
+when others share it). A local value with calls is kept as a statement
+(`f()`, or `_ = <-ch`); a package one is reported. In a const group, the
+next spec gets the deleted one's type and value written out when it was
+repeating them, and later specs counting with iota are reported. A
+parameter is removed with Change Signature, arguments included.
+
+Uses inside what is removed (a method's use of its type, a recursive
+call) don't count; the others are returned as usages, and the dialog
+offers to list them before deleting anyway. `init`, `main`, receivers,
+named results, imports and parameters of function literals are refused.
+The result is type-checked; the problems are shown when there are no
+usages to explain them. Imports only the deleted code used are removed.
+
 ## Change Signature
 
 Go only, for functions and methods with source in the module (not

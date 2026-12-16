@@ -275,6 +275,7 @@ func registerCommands(a *App) {
 	add("refactor.extractVariable", "Refactor", "Extract Variable…", func(a *App) { a.extractVariable() })
 	add("refactor.inline", "Refactor", "Inline…", func(a *App) { a.inlineSymbol() })
 	add("refactor.changeSignature", "Refactor", "Change Signature…", func(a *App) { a.changeSignature() })
+	add("refactor.safeDelete", "Refactor", "Safe Delete…", func(a *App) { a.safeDelete() })
 	add("nav.back", "Navigate", "Back", func(a *App) { a.navigate(-1) })
 	add("nav.forward", "Navigate", "Forward", func(a *App) { a.navigate(1) })
 

@@ -666,7 +666,7 @@ func (c *confirmDialog) paste(*App, string) {}
 // the danger colour when it has the focus.
 func dangerous(label string) bool {
 	switch strings.ToLower(label) {
-	case "delete", "discard", "don't save", "overwrite", "replace", "reload":
+	case "delete", "delete anyway", "discard", "don't save", "overwrite", "replace", "reload":
 		return true
 	}
 	return false

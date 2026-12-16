@@ -53,7 +53,9 @@ becomes a method when the code uses the receiver. **Extract Variable** (Ctrl+Alt
 expression in a well-named variable, and can replace every copy of it. **Inline** (Ctrl+Alt+N)
 does the opposite: a variable, constant, function or method is replaced by its value or body
 where it is used, even across packages. **Change Signature** (Ctrl+F6) renames a function and
-adds, removes, reorders or retypes its parameters, updating every call.
+adds, removes, reorders or retypes its parameters, updating every call. **Safe Delete**
+(Alt+Delete) deletes a declaration only once nothing uses it, and shows you the usages if
+something does.
 
 **⚡ Starts like a command, works like an IDE.** It opens a 10,000-line file and draws it
 in under 7 ms, stays instant in files with 100,000 lines, and uses no CPU while you
@@ -138,6 +140,7 @@ These shortcuts get you most of the way. Everything else is in the command palet
 | Extract variable / method (Go) | Ctrl+Alt+V / Ctrl+K Shift+M | Cmd+Alt+V / Ctrl+K Shift+M |
 | Inline (Go) | Ctrl+Alt+N | Cmd+Alt+N |
 | Change signature (Go) | Ctrl+F6 | Cmd+F6 |
+| Safe delete (Go) | Alt+Delete | Cmd+Delete |
 | Back / forward | Ctrl+Alt+← / → | Cmd+[ / Cmd+], Ctrl+Alt+← / → |
 | Go to line | Ctrl+G | Cmd+L |
 | Save / save all | Ctrl+S / Ctrl+K S | Cmd+S / Ctrl+K S |
@@ -212,8 +215,9 @@ type checker, so `Close` on a file finds that method and not every `Close`. Othe
 get a text search for declarations and whole-word uses in files of the same language.
 
 **Can it refactor?** It renames (Shift+F6 on any name) and, in Go, extracts a variable
-(Ctrl+Alt+V) or a method (Ctrl+K Shift+M), inlines (Ctrl+Alt+N) and changes signatures
-(Ctrl+F6). All are checked by the Go type checker, like GoLand's.
+(Ctrl+Alt+V) or a method (Ctrl+K Shift+M), inlines (Ctrl+Alt+N), changes signatures
+(Ctrl+F6) and deletes safely (Alt+Delete). All are checked by the Go type checker, like
+GoLand's.
 
 **And a debugger?** No. codevim is a fast editor, not a language server client: no LSP,
 debugger, git commands, plugins or Vim modes, by design.

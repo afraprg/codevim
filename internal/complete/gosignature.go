@@ -139,6 +139,10 @@ func (e *GoEngine) ChangeSignature(ctx context.Context, req GoRequest, ch SigCha
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	defer e.endRequest()
+	return e.changeSignature(ctx, req, ch)
+}
+
+func (e *GoEngine) changeSignature(ctx context.Context, req GoRequest, ch SigChange) (EditPlan, error) {
 	t, err := e.sigTarget(ctx, req)
 	if err != nil {
 		return EditPlan{}, err
