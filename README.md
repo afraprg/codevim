@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>A code editor for the terminal that works like the IDE you already know.</b><br>
-  GoLand's shortcuts, code suggestions, refactorings, a project explorer, multiple carets,<br>
+  JetBrains shortcuts, code suggestions, refactorings, a project explorer, multiple carets,<br>
   project search and a terminal panel, in one small binary. No modes to learn: you type, and it types.
 </p>
 
@@ -27,8 +27,8 @@
 
 **⌨️ The shortcuts are already in your fingers.** Ctrl+Shift+N finds a file, Alt+J adds
 the next occurrence to the selection, Ctrl+D duplicates a line, Ctrl+/ comments it out.
-codevim uses GoLand's keys (and the Cmd versions on macOS), so there is nothing to
-relearn and nothing to switch off.
+codevim uses the JetBrains keys of IntelliJ IDEA, GoLand, PyCharm and WebStorm (and the
+Cmd versions on macOS), so there is nothing to relearn and nothing to switch off.
 
 **💡 Suggestions as you type.** A popup lists what fits at the caret, best first: in Go,
 the fields and methods of the value before the dot and the names in scope, with their
@@ -86,10 +86,10 @@ colour, 256 and 16 colours. Copy and paste work over SSH too.
 ## Made for days like this
 
 - Fix a config file on a server over SSH without remembering a single Vim command.
-- Rename a variable in three places at once with Alt+J, the way you do in GoLand.
+- Rename a variable in three places at once with Alt+J, the way you do in a JetBrains IDE.
 - Type `r.` and pick `Context()` from the list instead of opening the docs.
 - Add a parameter to a TypeScript function and have every call updated, or pull five
-  lines of Python out into a function, with the keys you'd use in GoLand.
+  lines of Python out into a function, with the keys you'd use in a JetBrains IDE.
 - Keep `go test` in the terminal panel while you edit the file it covers.
 - Tidy a project: select five files, drag them into a new folder, and undo it if you
   change your mind.
@@ -222,7 +222,7 @@ get a text search for declarations and whole-word uses in files of the same lang
 **Can it refactor?** It renames (Shift+F6 on any name), extracts a variable
 (Ctrl+Alt+V) or a method (Ctrl+K Shift+M), inlines (Ctrl+Alt+N), changes signatures
 (Ctrl+F6) and deletes safely (Alt+Delete), in Go and 16 other languages. In Go they're
-checked by the Go type checker, like GoLand's. In the others codevim reads the code's
+checked by the Go type checker, as in a JetBrains IDE. In the others codevim reads the code's
 syntax: blocks, statements, parameters and calls. It's careful rather than clever: it
 refuses what it can't do safely and lists what to look over. Uses are found by name, so a
 method called `load` on an unrelated object is listed with the rest.
