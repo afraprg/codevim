@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -793,4 +794,44 @@ func TestLegacyTerminalKeys(t *testing.T) {
 			t.Error("extended key reporting not learned")
 		}
 	})
+}
+
+// A panic of the event loop restores the terminal, saves unsaved buffers and
+// writes crash.log to the state folder.
+func TestCrashRestoresTerminalAndWritesLog(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.txt")
+	writeFile(t, path, "x\n")
+	h := newHarness(t, root, FileArg{Path: path})
+	h.typeText("unsaved")
+	h.a.post(func() { panic("boom") })
+	var err error
+	select {
+	case err = <-h.errc:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not return")
+	}
+	h.once.Do(func() {}) // Run has returned: nothing to close
+	var crash *CrashError
+	if !errors.As(err, &crash) {
+		t.Fatalf("Run returned %v, want a *CrashError", err)
+	}
+	if !strings.Contains(crash.Report, "panic: boom") {
+		t.Errorf("report: %q", crash.Report)
+	}
+	logged, rerr := os.ReadFile(crash.Log)
+	if rerr != nil || !strings.Contains(string(logged), "panic: boom") {
+		t.Errorf("crash.log %q: %q %v", crash.Log, logged, rerr)
+	}
+	if filepath.Dir(crash.Log) != h.a.stateDir {
+		t.Errorf("crash.log is in %s, want the state folder %s", filepath.Dir(crash.Log), h.a.stateDir)
+	}
+	if saved, _ := os.ReadFile(path + ".codevim-recovered"); string(saved) != "unsavedx\n" {
+		t.Errorf("recovery file: %q", saved)
+	}
+	select {
+	case <-h.a.done:
+	default:
+		t.Error("background work was not stopped")
+	}
 }

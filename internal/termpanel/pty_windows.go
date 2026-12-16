@@ -12,3 +12,5 @@ func (t *Terminal) Resize(cols, rows int) {}
 
 // Close is a no-op on Windows.
 func (t *Terminal) Close() {}
+
+func (t *Terminal) kill() {}

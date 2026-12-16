@@ -182,6 +182,28 @@ func TestE2ESignalRestoresTerminalAndSavesRecovery(t *testing.T) {
 	}
 }
 
+// Output in the terminal panel that its emulator cannot handle used to kill
+// the editor from a background goroutine, leaving the user's terminal with no
+// cursor and with mouse reporting on. Now it stops only the panel's shell.
+func TestE2EPanelOutputCannotKillTheEditor(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n"), 0o644)
+	r := startPTY(t, dir, "main.go")
+	r.waitFor(t, "main.go")
+	r.f.Write([]byte("\x1b[24;3~")) // Alt+F12: open the terminal panel
+	time.Sleep(time.Second)
+	io.WriteString(r.f, "printf 'x\\033[-1@'\r")
+	r.waitFor(t, "Terminal stopped")
+	select {
+	case err := <-r.done:
+		t.Fatalf("codevim exited: %v", err)
+	default:
+	}
+	r.f.Write([]byte("\x1b[24;3~")) // Alt+F12 starts a new shell
+	io.WriteString(r.f, "echo again-$((40+2))\r")
+	r.waitFor(t, "again-42")
+}
+
 func TestE2EVersion(t *testing.T) {
 	out, err := exec.Command(binary(t), "--version").Output()
 	if err != nil || !strings.HasPrefix(string(out), "codevim ") {

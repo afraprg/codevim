@@ -85,5 +85,10 @@ Sessions and recent files are stored in `~/.local/state/codevim`
 On Windows that is `%LocalAppData%\codevim`. Deleted files wait in its
 `trash` folder for 7 days so that **Undo** in the explorer can bring them back.
 
+If CodeVim ever crashes, it first gives your terminal back (cursor and mouse
+included), then writes unsaved files next to the originals as
+`<file>.codevim-recovered` and the report to `crash.log` in this folder.
+Please attach `crash.log` when you report the crash.
+
 
 See [keybindings.md](keybindings.md) for every command id and default key.

@@ -4,6 +4,7 @@ package termpanel
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"sync"
@@ -47,6 +48,7 @@ type Terminal struct {
 	cols     int
 	rows     int
 	exited   bool
+	failure  string // why the emulator stopped, when it panicked
 	onUpdate func()
 	onExit   func()
 	done     chan struct{}
@@ -111,9 +113,34 @@ func (t *Terminal) AppCursor() bool {
 	return t.vt.Mode()&vt10x.ModeAppCursor != 0
 }
 
-// readLoop copies PTY output into the emulator.
+// Failure returns why the emulator stopped reading the shell's output, or
+// "" when it did not fail.
+func (t *Terminal) Failure() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.failure
+}
+
+// readLoop copies PTY output into the emulator. A panic in the emulator
+// (output it cannot handle) ends this terminal, not the editor: this runs on
+// its own goroutine, where an unrecovered panic would kill the process before
+// the editor could restore the user's terminal.
 func (t *Terminal) readLoop() {
 	defer close(t.done)
+	defer func() {
+		r := recover()
+		if r == nil {
+			return
+		}
+		t.mu.Lock()
+		t.exited = true
+		t.failure = fmt.Sprint(r)
+		t.mu.Unlock()
+		t.kill()
+		if t.onExit != nil {
+			t.onExit()
+		}
+	}()
 	buf := make([]byte, 32*1024)
 	var pending []byte
 	for {

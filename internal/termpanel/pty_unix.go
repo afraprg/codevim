@@ -5,6 +5,7 @@ package termpanel
 import (
 	"os"
 	"os/exec"
+	"time"
 
 	"github.com/creack/pty"
 	"github.com/hinshun/vt10x"
@@ -51,11 +52,21 @@ func (t *Terminal) Resize(cols, rows int) {
 	_ = pty.Setsize(t.pty, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
 }
 
-// Close terminates the shell and waits briefly for the reader to finish.
+// Close terminates the shell and waits briefly for the reader to finish. It
+// never waits long: the editor closes the panel on its way out, and a reader
+// stuck in a read must not keep it from restoring the user's terminal.
 func (t *Terminal) Close() {
+	t.kill()
+	_ = t.pty.Close()
+	select {
+	case <-t.done:
+	case <-time.After(time.Second):
+	}
+}
+
+// kill stops the shell.
+func (t *Terminal) kill() {
 	if t.cmd.Process != nil {
 		_ = t.cmd.Process.Kill()
 	}
-	_ = t.pty.Close()
-	<-t.done
 }

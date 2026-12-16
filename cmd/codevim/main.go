@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
@@ -46,6 +47,10 @@ func run(argv []string) int {
 	}
 	if err := a.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "codevim: crashed; unsaved files were written as *.codevim-recovered")
+		var crash *app.CrashError
+		if errors.As(err, &crash) && crash.Log != "" {
+			fmt.Fprintln(os.Stderr, "codevim: the report is in", crash.Log)
+		}
 		fmt.Fprintln(os.Stderr, err)
 		return 3
 	}

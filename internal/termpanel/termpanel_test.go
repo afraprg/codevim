@@ -54,3 +54,28 @@ func TestShellRoundTrip(t *testing.T) {
 		t.Fatal("Exited() = false")
 	}
 }
+
+// Output the emulator cannot handle ends the terminal, not the program: the
+// reader runs on its own goroutine, where a panic would kill the editor before
+// it restored the user's terminal.
+func TestEmulatorPanicEndsOnlyTheTerminal(t *testing.T) {
+	exited := make(chan struct{})
+	var once sync.Once
+	term, err := Start("/bin/sh", t.TempDir(), 60, 10, func() {}, func() { once.Do(func() { close(exited) }) })
+	if err != nil {
+		t.Skipf("pty unavailable: %v", err)
+	}
+	defer term.Close()
+	term.Write([]byte("printf 'x\\033[-1@'\r")) // a negative count: vt10x slices out of range
+	select {
+	case <-exited:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the terminal did not stop")
+	}
+	if !term.Exited() {
+		t.Error("Exited() is false")
+	}
+	if term.Failure() == "" {
+		t.Error("Failure() is empty")
+	}
+}

@@ -412,9 +412,7 @@ func (a *App) Run() (err error) {
 	}()
 	defer func() {
 		if r := recover(); r != nil {
-			a.emergencySave()
-			a.shutdown()
-			err = fmt.Errorf("panic: %v\n%s", r, debug.Stack())
+			err = a.crash(r, debug.Stack())
 		}
 	}()
 	a.dirty = true
@@ -459,6 +457,46 @@ func (a *App) handleEvent(ev tcell.Event) {
 		}
 	}
 }
+
+// crash handles a panic of the event loop. The user's terminal comes back
+// first: until Fini it has no cursor and still reports mouse clicks, so
+// anything that hangs or fails before then would leave it unusable. Then
+// unsaved buffers are saved and the report is written to crash.log in the
+// state folder. Each step runs even if an earlier one panics.
+func (a *App) crash(r any, stack []byte) error {
+	report := fmt.Sprintf("codevim %s crashed at %s (%s/%s)\npanic: %v\n\n%s",
+		Version, time.Now().Format(time.RFC3339), runtime.GOOS, runtime.GOARCH, r, stack)
+	step := func(fn func()) {
+		defer func() {
+			if r := recover(); r != nil {
+				report += fmt.Sprintf("\nwhile recovering: %v\n%s", r, debug.Stack())
+			}
+		}()
+		fn()
+	}
+	step(a.screen.Fini)
+	step(a.emergencySave)
+	step(a.shutdown)
+	log := filepath.Join(a.stateDir, "crash.log")
+	step(func() {
+		if err := os.MkdirAll(a.stateDir, 0o700); err != nil {
+			log = ""
+			return
+		}
+		if err := os.WriteFile(log, []byte(report), 0o600); err != nil {
+			log = ""
+		}
+	})
+	return &CrashError{Report: report, Log: log}
+}
+
+// CrashError is what Run returns after a panic.
+type CrashError struct {
+	Report string // the panic and its stack
+	Log    string // where Report was written, or ""
+}
+
+func (e *CrashError) Error() string { return e.Report }
 
 // shutdown stops background work and restores the terminal.
 func (a *App) shutdown() {

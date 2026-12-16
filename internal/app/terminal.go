@@ -63,6 +63,7 @@ func (a *App) startTerminal() bool {
 	if rows < 2 {
 		rows = 10
 	}
+	var started *termpanel.Terminal // set before the callbacks run: they post to this goroutine
 	t, err := termpanel.Start(a.cfg.Terminal.Shell, a.root, cols, rows, func() {
 		// Coalesce bursts of output into one redraw.
 		if a.term.pending.CompareAndSwap(false, true) {
@@ -72,7 +73,11 @@ func (a *App) startTerminal() bool {
 		}
 	}, func() {
 		a.post(func() {
-			a.infof("Terminal exited")
+			if why := started.Failure(); why != "" {
+				a.errorf("Terminal stopped: it could not display the shell's output (%s). Press Restart to start a new shell.", why)
+			} else {
+				a.infof("Terminal exited")
+			}
 			if a.focus == focusTerminal {
 				a.focus = focusEditor
 			}
@@ -83,6 +88,7 @@ func (a *App) startTerminal() bool {
 		a.errorf("Terminal: %v", err)
 		return false
 	}
+	started = t
 	a.term.t = t
 	return true
 }
