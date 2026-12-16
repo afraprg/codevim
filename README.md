@@ -2,8 +2,8 @@
 
 <p align="center">
   <b>A code editor for the terminal that works like the IDE you already know.</b><br>
-  GoLand's shortcuts, code suggestions, a project explorer, multiple carets, project search<br>
-  and a terminal panel, in one small binary. No modes to learn: you type, and it types.
+  GoLand's shortcuts, code suggestions, refactorings, a project explorer, multiple carets,<br>
+  project search and a terminal panel, in one small binary. No modes to learn: you type, and it types.
 </p>
 
 <p align="center">
@@ -11,17 +11,17 @@
   &nbsp;·&nbsp; <a href="https://github.com/afraprg/codevim/releases">Release notes</a>
 </p>
 
-![codevim with the project explorer on the left, main.go and store.go side by side, a suggestion popup listing the methods and fields of an http.Request with their types, and the terminal panel below with go test output](docs/images/hero.png)
+![codevim with the project explorer on the left showing Go, TypeScript and Python folders, main.go and orders.ts side by side, a suggestion popup listing the methods and fields of an http.Request with their types, and the terminal panel below with go test output](docs/images/hero.png)
 
-<p align="center"><i>A Go project in codevim: suggestions for <code>r.Co</code> come from the Go type checker, with signatures and types. The explorer marks changed (M) and new (U) files, and <code>go test</code> runs in the terminal panel.</i></p>
+<p align="center"><i>A Go service with a TypeScript client in codevim: suggestions for <code>r.Co</code> come from the Go type checker, with signatures and types. The explorer marks changed (M) and new (U) files, and <code>go test</code> runs in the terminal panel.</i></p>
 
-### See it in 40 seconds
+### See it in a minute
 
 <p align="center">
-  <img src="docs/images/demo.gif" width="760" alt="Recording: searching for main.go, renaming mux to router with three carets, finding a TODO in the project, splitting the view, picking log.Println from the suggestion popup, copying a file in the explorer and undoing it, then running git status and go test in the terminal panel">
+  <img src="docs/images/demo.gif" width="760" alt="Recording: searching for main.go, renaming mux to router with three carets, picking log.Println from the suggestion popup, extracting 50 into a variable in Go, adding a limit parameter to a TypeScript function with Change Signature so its call in another file is updated, extracting two lines of Python into a function that returns both values, then running git status and go test in the terminal panel">
 </p>
 
-<p align="center"><i>Find a file, rename a variable with three carets, search the project, split the view, pick a suggestion, copy a file and undo it, then run the tests. Recorded from the real app; the keys pressed are shown at the bottom.</i></p>
+<p align="center"><i>Find a file, rename a variable with three carets, pick a suggestion, then refactor in three languages: Extract Variable in Go, Change Signature in TypeScript (the call in another file is updated too) and Extract Method in Python. Last, the terminal shows what changed and that the tests pass. Recorded from the real app; the keys pressed are shown at the bottom.</i></p>
 
 ## Why codevim
 
@@ -88,6 +88,8 @@ colour, 256 and 16 colours. Copy and paste work over SSH too.
 - Fix a config file on a server over SSH without remembering a single Vim command.
 - Rename a variable in three places at once with Alt+J, the way you do in GoLand.
 - Type `r.` and pick `Context()` from the list instead of opening the docs.
+- Add a parameter to a TypeScript function and have every call updated, or pull five
+  lines of Python out into a function, with the keys you'd use in GoLand.
 - Keep `go test` in the terminal panel while you edit the file it covers.
 - Tidy a project: select five files, drag them into a new folder, and undo it if you
   change your mind.

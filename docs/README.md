@@ -62,9 +62,10 @@ for the full table and how each number is produced):
 
 `docs/images/hero.png` and `docs/images/demo.gif` are frames of the real
 application. `TestReadmeMedia` in `internal/app/media_test.go` builds a small
-Go project in a temporary git repository, drives codevim with a script on a
-simulated screen (the terminal panel runs a real `zsh`, `git` and `go test`),
-and writes each frame as HTML. `docs/media/render.sh` turns those into images
+project (a Go service, a TypeScript client and a Python script) in a temporary
+git repository, drives codevim with a script on a simulated screen (the
+terminal panel runs a real `zsh`, `git` and `go test`), and writes each frame
+as HTML. `docs/media/render.sh` turns those into images
 with headless Chrome and into the GIF with ffmpeg:
 
 ```bash

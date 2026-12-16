@@ -69,7 +69,7 @@ func recordHero(t *testing.T, out string) {
 	h := r.h
 	h.do(func(a *App) {
 		a.statusText = ""
-		for _, d := range []string{"cmd", "cmd/server", "internal"} {
+		for _, d := range []string{"cmd", "cmd/server", "internal", "web", "web/src"} {
 			if n := a.tree.Reveal(filepath.Join(root, d)); n != nil {
 				a.tree.Expand(n)
 			}
@@ -80,7 +80,7 @@ func recordHero(t *testing.T, out string) {
 	})
 	h.press("ctrl+k \\")
 	h.do(func(a *App) {
-		if err := a.openFile(filepath.Join(root, "internal", "store.go"), 13, 1); err != nil {
+		if err := a.openFile(filepath.Join(root, "web", "src", "orders.ts"), 9, 1); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -131,7 +131,7 @@ func recordDemo(t *testing.T, out string) {
 	r.key("alt+j", "Select next occurrence", 900*time.Millisecond)
 	r.typeSlow("router", 900*time.Millisecond)
 	r.key("esc", "", 300*time.Millisecond)
-	r.key("ctrl+s", "Save", 1300*time.Millisecond)
+	r.key("ctrl+s", "Save", 1100*time.Millisecond)
 
 	// Suggestions are on from here; load the package's imports meanwhile.
 	r.h.do(func(a *App) {
@@ -139,22 +139,6 @@ func recordDemo(t *testing.T, out string) {
 		a.cfg.Editor.ParameterHints = true
 		a.warmGo(a.activeTab().ds)
 	})
-
-	// Search the project and jump to the hit.
-	r.key("ctrl+shift+f", "Find in project", 400*time.Millisecond)
-	r.typeSlow("TODO", 0)
-	r.waitFor("1 match", 5*time.Second)
-	r.snap(1300 * time.Millisecond)
-	r.key("enter", "", 1300*time.Millisecond)
-	r.key("home", "", 300*time.Millisecond)
-
-	// The command palette: split, and put main.go next to it.
-	r.key("ctrl+shift+a", "Command palette", 400*time.Millisecond)
-	r.typeSlow("split right", 800*time.Millisecond)
-	r.key("enter", "", 700*time.Millisecond)
-	r.key("ctrl+e", "Recent files", 800*time.Millisecond)
-	r.key("down", "", 500*time.Millisecond)
-	r.key("enter", "", 1000*time.Millisecond)
 
 	// Code suggestions: what the log package has, with signatures.
 	logLine := 1 + strings.Count(fileBefore(t, main, "\tlog.Println(\"listening"), "\n")
@@ -172,17 +156,74 @@ func recordDemo(t *testing.T, out string) {
 	r.waitFor("v ...any", 30*time.Second) // parameter info
 	r.snap(900 * time.Millisecond)
 	r.typeSlow(`"routes ready"`, 600*time.Millisecond)
-	r.key("ctrl+s", "Save", 1200*time.Millisecond)
+	r.key("ctrl+s", "Save", 1000*time.Millisecond)
 
-	// The explorer: copy a file, then undo it.
-	r.key("alt+1", "Project explorer", 600*time.Millisecond)
-	r.walkTo(filepath.Join(root, "internal", "store.go"), 220*time.Millisecond)
-	r.snap(400 * time.Millisecond)
-	r.key("ctrl+c", "Copy file", 700*time.Millisecond)
-	r.key("ctrl+v", "Paste", 1600*time.Millisecond)
-	r.key("ctrl+z", "Undo file operation", 1600*time.Millisecond)
+	// Extract Variable (Go): pick the expression, name it.
+	r.h.do(func(a *App) { a.cfg.Editor.Suggestions, a.cfg.Editor.ParameterHints = false, false })
+	before := fileBefore(t, main, "50)")
+	col := 1 + 8 + len(before[strings.LastIndex(before, "\n")+1:]) - 2 // after two tabs
+	r.key("ctrl+g", "Go to line", 300*time.Millisecond)
+	r.typeSlow(fmt.Sprintf("%d:%d", 1+strings.Count(before, "\n"), col), 400*time.Millisecond)
+	r.key("enter", "", 500*time.Millisecond)
+	r.key("ctrl+alt+v", "Extract variable", 0)
+	r.waitFor("Name for 50", 30*time.Second)
+	r.snap(600 * time.Millisecond)
+	r.typeSlow("limit", 700*time.Millisecond)
+	r.key("enter", "", 0)
+	r.waitFor("limit := 50", 30*time.Second)
+	r.snap(1800 * time.Millisecond)
+	r.key("ctrl+s", "Save", 300*time.Millisecond)
 
-	// The terminal: check the rename still builds.
+	// Change Signature (TypeScript): a new parameter, and every call passes it.
+	r.key("ctrl+shift+n", "Search files", 400*time.Millisecond)
+	r.typeSlow("orders.ts", 700*time.Millisecond)
+	r.key("enter", "", 900*time.Millisecond)
+	r.key("ctrl+g", "Go to line", 300*time.Millisecond)
+	tsLine := 1 + strings.Count(fileBefore(t, filepath.Join(root, "web", "src", "orders.ts"), "export async function"), "\n")
+	r.typeSlow(fmt.Sprintf("%d:23", tsLine), 400*time.Millisecond)
+	r.key("enter", "", 600*time.Millisecond)
+	r.key("ctrl+f6", "Change signature", 0)
+	r.waitFor("1 call to update", 30*time.Second)
+	r.snap(1000 * time.Millisecond)
+	r.key("down", "", 400*time.Millisecond)
+	r.key("ctrl+n", "Add parameter", 500*time.Millisecond)
+	r.typeSlow("limit", 300*time.Millisecond)
+	r.key("tab", "", 200*time.Millisecond)
+	r.typeSlow("number", 300*time.Millisecond)
+	r.key("tab", "", 200*time.Millisecond)
+	r.typeSlow("50", 1600*time.Millisecond)
+	r.key("enter", "Refactor", 0)
+	r.waitFor("limit: number", 30*time.Second)
+	r.snap(1400 * time.Millisecond)
+	r.key("ctrl+s", "Save", 400*time.Millisecond)
+	r.key("ctrl+shift+n", "Search files", 300*time.Millisecond)
+	r.typeSlow("dashboard", 500*time.Millisecond)
+	r.key("enter", "", 0)
+	r.waitFor("fetchOrders('open', 50)", 10*time.Second)
+	r.snap(1800 * time.Millisecond)
+
+	// Extract Method (Python): the results come back as a tuple.
+	r.key("ctrl+shift+n", "Search files", 300*time.Millisecond)
+	r.typeSlow("report", 500*time.Millisecond)
+	r.key("enter", "", 900*time.Millisecond)
+	r.key("ctrl+g", "Go to line", 300*time.Millisecond)
+	pyLine := 1 + strings.Count(fileBefore(t, filepath.Join(root, "scripts", "report.py"), "    paid ="), "\n")
+	r.typeSlow(fmt.Sprintf("%d:5", pyLine), 400*time.Millisecond)
+	r.key("enter", "", 400*time.Millisecond)
+	r.key("shift+down", "Select lines", 300*time.Millisecond)
+	r.key("shift+down", "Select lines", 800*time.Millisecond)
+	r.overlay = keyCaps("ctrl+k shift+m") + "\x00Extract method"
+	r.h.press("ctrl+k")
+	r.h.typeText("M")
+	r.waitFor("Extract Method", 30*time.Second)
+	r.snap(1300 * time.Millisecond)
+	r.typeSlow("paid_orders", 800*time.Millisecond)
+	r.key("enter", "", 0)
+	r.waitFor("def paid_orders(orders):", 30*time.Second)
+	r.snap(2600 * time.Millisecond)
+	r.key("ctrl+s", "Save", 300*time.Millisecond)
+
+	// The terminal: what changed, and the Go side still builds.
 	r.key("alt+f12", "Terminal", 0)
 	r.waitFor("shop ❯", 10*time.Second)
 	r.snap(600 * time.Millisecond)
@@ -311,6 +352,49 @@ func TestOpenEmptyPath(t *testing.T) {
 }
 `,
 	}
+	bt := "`"
+	files["web/src/api.ts"] = "export const api = {\n  get: (path: string) => fetch('/api' + path),\n}\n"
+	files["web/src/orders.ts"] = `import { api } from './api'
+
+export interface Order {
+  id: string
+  total: number
+  status: 'open' | 'paid'
+}
+
+// fetchOrders loads the latest orders with a status.
+export async function fetchOrders(status: string): Promise<Order[]> {
+  const res = await api.get(` + bt + `/orders?status=${status}` + bt + `)
+  return res.json()
+}
+
+export function totalOf(orders: Order[]): number {
+  return orders.reduce((sum, o) => sum + o.total, 0)
+}
+`
+	files["web/src/dashboard.ts"] = `import { fetchOrders, totalOf } from './orders'
+
+export async function render(el: HTMLElement) {
+  const open = await fetchOrders('open')
+  el.textContent = ` + bt + `${open.length} open, ${totalOf(open)} in total` + bt + `
+}
+`
+	files["scripts/report.py"] = `import json
+import sys
+
+
+def main(path):
+    with open(path) as f:
+        orders = json.load(f)
+
+    paid = [o for o in orders if o["status"] == "paid"]
+    total = sum(o["total"] for o in paid)
+    print(f"{len(paid)} paid orders, {total:.2f} in total")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
+`
 	for name, content := range files {
 		writeFile(t, filepath.Join(root, name), content)
 	}
