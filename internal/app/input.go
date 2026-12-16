@@ -22,6 +22,7 @@ var commandsAllowedInTerminal = map[string]bool{
 func (a *App) handleKey(ev *tcell.EventKey) {
 	// Whatever the key did, the suggestion popup follows the caret (or
 	// closes when it has left the word).
+	defer a.refreshHint()
 	defer a.refilterSuggest()
 	if a.pasting {
 		switch ev.Key() {
@@ -86,11 +87,15 @@ func (a *App) handleKey(ev *tcell.EventKey) {
 	if a.focus == focusEditor && len(a.pendingSeq) == 0 && a.suggestKey(k) {
 		return
 	}
+	if a.focus == focusEditor && len(a.pendingSeq) == 0 && a.hintKey(k) {
+		return
+	}
 	if isText && len(a.pendingSeq) == 0 {
 		if v := a.activeView(); v != nil && a.focus == focusEditor {
 			v.Type(r)
 			v.ScrollToCursor()
 			a.suggestTyped(r)
+			a.hintTyped(r)
 		}
 		return
 	}
@@ -223,6 +228,7 @@ func (a *App) paneAt(x, y int) *pane {
 }
 
 func (a *App) handleMouse(ev *tcell.EventMouse) {
+	defer a.refreshHint()
 	x, y := ev.Position()
 	btn := ev.Buttons()
 	rightPress := btn&tcell.Button2 != 0 && !a.mouse.rightDown

@@ -34,7 +34,8 @@ relearn and nothing to switch off.
 the fields and methods of the value before the dot and the names in scope, with their
 signatures, straight from the Go type checker; in every language, keywords and the
 names used in your files. Enter inserts, Tab replaces, and a function arrives with its
-parentheses.
+parentheses. Inside a call's parentheses, a hint shows the function's parameters
+(`format string, v ...any` after `log.Fatalf(`) with the one you're typing in bold.
 
 **🧭 Go to declaration, find usages.** Ctrl+B (or Ctrl+Click) jumps to where a name is
 declared, in your code, a dependency or the standard library; on the declaration itself it
@@ -117,6 +118,7 @@ These shortcuts get you most of the way. Everything else is in the command palet
 |---|---|---|
 | Run any command | F1, Ctrl+Shift+A | F1, Cmd+Shift+A |
 | Show code suggestions | Ctrl+Space | Ctrl+Space, Ctrl+K Space |
+| Show a call's parameters | Alt+P, Ctrl+K I | Cmd+P, Ctrl+K I |
 | Open a file by name / a recent file | Ctrl+Shift+N, Ctrl+P / Ctrl+E | Cmd+Shift+O, Ctrl+P / Cmd+E |
 | Find / replace / find in project | Ctrl+F / Ctrl+R / Ctrl+Shift+F | Cmd+F / Cmd+R / Cmd+Shift+F |
 | Go to declaration / find usages | Ctrl+B, Ctrl+Click / Alt+F7 | Cmd+B, Ctrl+B / Alt+F7 |
@@ -170,6 +172,7 @@ template:
 tab_width = 4
 word_wrap = false
 suggestions = true        # the popup while you type; Ctrl+Space always works
+parameter_hints = true    # a function's parameters after "("; Ctrl+K I always works
 
 [appearance]
 theme = "daylight"        # midnight, daylight, contrast, or your own

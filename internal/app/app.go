@@ -152,6 +152,9 @@ type App struct {
 	navFwd      []navLoc
 	navSeq      int
 	navCancel   context.CancelFunc
+	hint        *hintState // parameter info, when shown
+	hintSeq     int
+	sigCache    map[string]sigCacheEntry
 	goSeq       int
 	goCancel    context.CancelFunc
 	goWarmed    map[string]bool // package directories loaded ahead of time
@@ -181,6 +184,7 @@ func New(o Options) (*App, error) {
 		started:   time.Now(),
 
 		suggestMem: map[string]int{},
+		sigCache:   map[string]sigCacheEntry{},
 		wordIdx:    map[string]*wordIndex{},
 		goWarmed:   map[string]bool{},
 	}

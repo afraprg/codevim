@@ -43,6 +43,7 @@ var defaults = []def{
 	{cmd: "edit.unselectOccurrence", linux: []string{"alt+shift+j", "ctrl+k u"}, mac: []string{"ctrl+shift+g", "ctrl+k u"}},
 	{cmd: "edit.selectAllOccurrences", linux: []string{"ctrl+alt+shift+j", "ctrl+k j"}, mac: []string{"ctrl+cmd+g", "ctrl+k j"}},
 	both("edit.suggest", "ctrl+space", "ctrl+k space"),
+	{cmd: "edit.parameterInfo", linux: []string{"alt+p", "ctrl+k i"}, mac: []string{"cmd+p", "alt+p", "ctrl+k i"}},
 	both("edit.addCursorAbove", "ctrl+k ["),
 	both("edit.addCursorBelow", "ctrl+k ]"),
 	both("edit.escape", "esc"),

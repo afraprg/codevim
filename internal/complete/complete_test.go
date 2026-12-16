@@ -245,3 +245,43 @@ func TestGoEngineAnyOffset(t *testing.T) {
 	e.Complete(context.Background(), GoRequest{Filename: path, Src: "", Offset: 0})
 	e.Complete(context.Background(), GoRequest{Filename: path, Src: src, Offset: len(src) + 1})
 }
+
+func TestGoSignature(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("needs the go command")
+	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/m\n\ngo 1.22\n"), 0o644)
+	path := filepath.Join(dir, "main.go")
+	e := NewGoEngine()
+	cases := []struct {
+		src, call, caret string // call: text ending at the name; caret: text ending at the caret
+		want             string
+		variadic         bool
+	}{
+		{"package main\n\nimport \"log\"\n\nfunc main() {\n\tlog.Fatalf(\"bad\", \n}\n", "log.F", `"bad", `, "format string|v ...any", true},
+		{"package main\n\nimport \"strings\"\n\nfunc main() {\n\t_ = strings.Repeat(\"a\", 3)\n}\n", "strings.R", `"a"`, "s string|count int", false},
+		{"package main\n\nfunc main() {\n\tvar s []int\n\ts = append(s, \n}\n", "= a", "s, ", "slice []T|elems ...T", true},
+		{"package main\n\nfunc add(a, b int) (int, error) { return a + b, nil }\n\nfunc main() {\n\tadd(1\n}\n", "\tadd", "add(1", "a int|b int", false},
+	}
+	for _, c := range cases {
+		off := strings.Index(c.src, c.call) + len(c.call) - 1
+		caret := strings.Index(c.src, c.caret) + len(c.caret)
+		sig, ok := e.Signature(context.Background(), GoRequest{Filename: path, Src: c.src, Offset: off}, caret)
+		if !ok || strings.Join(sig.Params, "|") != c.want || sig.Variadic != c.variadic {
+			t.Errorf("%q: got %+v %v, want %s", c.call, sig, ok, c.want)
+		}
+	}
+	sig, _ := e.Signature(context.Background(), GoRequest{Filename: path, Src: cases[3].src, Offset: strings.Index(cases[3].src, "\tadd") + 1}, -1)
+	if sig.Results != "(int, error)" || sig.Active(5) != -1 || sig.Active(1) != 1 {
+		t.Errorf("add: %+v", sig)
+	}
+}
+
+func TestSplitParams(t *testing.T) {
+	got := strings.Join(SplitParams(` a int, f func(x, y int) error, m map[string]int, s = "a,b", t: Dict[str, int] `), "|")
+	want := `a int|f func(x, y int) error|m map[string]int|s = "a,b"|t: Dict[str, int]`
+	if got != want {
+		t.Errorf("got %s", got)
+	}
+}

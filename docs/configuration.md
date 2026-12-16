@@ -17,6 +17,7 @@ detect_indentation = true
 word_wrap = false
 trim_trailing_whitespace = false
 suggestions = true        # code suggestions while typing; Ctrl+Space always shows them
+parameter_hints = true    # a function's parameters after typing "("; Ctrl+K I always shows them
 
 [appearance]
 theme = "midnight"        # midnight, daylight, contrast, or themes/<name>.toml

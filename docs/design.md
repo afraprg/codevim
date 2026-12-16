@@ -271,6 +271,19 @@ is IDE-like: case-insensitive, by prefix or by the starts of the words in an
 identifier, with the first character at a word start; scores add the
 source's relevance and recently accepted suggestions.
 
+## Parameter info
+
+The call around the caret is found by scanning at most 60 lines back to the
+caret, keeping a stack of open brackets and the commas in each, skipping
+strings and the language's comments; the innermost `(` preceded by a name
+(not a keyword, not the function's own declaration) is the call, and its
+comma count the argument. In Go the name is resolved by the type checker,
+reading the file as if a `)` followed the caret when the call is not closed
+yet, and the parameters come from its `types.Signature` (builtins from a
+table). Other languages take the parameter lists of the name's declarations,
+found with Go to Declaration's patterns in open documents and then the
+project (cached for 30 s); Python's `self` and `cls` are dropped.
+
 ## Code navigation
 
 Go to Declaration and Find Usages share the suggestion engine's type

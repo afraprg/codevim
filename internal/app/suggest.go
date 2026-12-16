@@ -649,6 +649,9 @@ func (a *App) acceptSuggest(replace bool) {
 	}
 	v.Complete(text, replace, back)
 	v.ScrollToCursor()
+	if back > 0 && a.cfg.Editor.ParameterHints {
+		a.showHint(false)
+	}
 	a.suggestTick++
 	a.suggestMem[it.Label] = a.suggestTick
 	if len(a.suggestMem) > 2000 {

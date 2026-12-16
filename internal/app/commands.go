@@ -180,6 +180,12 @@ func registerCommands(a *App) {
 		}
 		a.openSuggest(true)
 	})
+	add("edit.parameterInfo", "Edit", "Show Parameter Info", func(a *App) {
+		if a.focus == focusFind {
+			a.focus = focusEditor
+		}
+		a.showHint(true)
+	})
 
 	// --- files ---
 	add("file.new", "File", "New File", func(a *App) { a.newUntitled() })

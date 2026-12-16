@@ -48,6 +48,7 @@ func newHarness(t testing.TB, root string, files ...FileArg) *harness {
 	// Suggestions would take Enter, Tab and the arrows after typing; the
 	// tests that want them turn them on (enableSuggestions).
 	a.cfg.Editor.Suggestions = false
+	a.cfg.Editor.ParameterHints = false
 	h := &harness{t: t, a: a, s: s, errc: make(chan error, 1), root: root}
 	s.SetSize(120, 36) // before the loop starts: no concurrent access
 	go func() { h.errc <- a.Run() }()

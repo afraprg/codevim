@@ -136,6 +136,7 @@ func recordDemo(t *testing.T, out string) {
 	// Suggestions are on from here; load the package's imports meanwhile.
 	r.h.do(func(a *App) {
 		a.cfg.Editor.Suggestions = true
+		a.cfg.Editor.ParameterHints = true
 		a.warmGo(a.activeTab().ds)
 	})
 
@@ -167,7 +168,9 @@ func recordDemo(t *testing.T, out string) {
 	r.typeSlow("pri", 900*time.Millisecond)
 	r.key("down", "", 500*time.Millisecond)
 	r.key("down", "", 700*time.Millisecond)
-	r.key("enter", "Insert suggestion", 700*time.Millisecond)
+	r.key("enter", "Insert suggestion", 0)
+	r.waitFor("v ...any", 30*time.Second) // parameter info
+	r.snap(900 * time.Millisecond)
 	r.typeSlow(`"routes ready"`, 600*time.Millisecond)
 	r.key("ctrl+s", "Save", 1200*time.Millisecond)
 

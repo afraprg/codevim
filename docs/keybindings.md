@@ -99,6 +99,7 @@ GoLand shortcut.
 | Delete word left / right | Ctrl+Backspace / Ctrl+Delete | Option+Backspace / Option+Delete | Alt+Backspace |
 | Jump to matching bracket | Ctrl+Shift+M | Ctrl+Shift+M | Ctrl+K M |
 | Show code suggestions | Ctrl+Space | Ctrl+Space | Ctrl+K Space |
+| Show parameter info | Alt+P | Cmd+P | Ctrl+K I |
 
 ### Code suggestions (while the popup is open)
 
@@ -119,6 +120,17 @@ Typing matches the start of the name or the starts of the words in it:
 `nsm` and `NewSM` both find `NewServeMux`. On macOS, Ctrl+Space usually
 switches the input source; use **Ctrl+K Space**, or turn that shortcut off in
 System Settings → Keyboard → Keyboard Shortcuts → Input Sources.
+
+### Parameter info
+
+While the caret is inside a call's parentheses, a hint above the line lists
+the function's parameters, the one being typed in bold (for a variadic
+function, the last one takes every later argument; dimmed means more
+arguments than parameters). It opens when you type `(` after a name or
+accept a function suggestion, and with **Ctrl+K I** (Alt+P, Cmd+P on macOS)
+anywhere in a call. It follows the caret into nested calls and back, and
+closes when the caret leaves the call or with **Esc**. `parameter_hints =
+false` stops it opening by itself.
 
 ### Navigation
 
