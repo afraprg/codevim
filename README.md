@@ -1,4 +1,8 @@
-<h1 align="center">codevim</h1>
+<p align="center">
+  <img src="docs/images/icon.svg" width="120" alt="CodeVim icon: a code window with syntax-coloured lines and a caret">
+</p>
+
+<h1 align="center">CodeVim</h1>
 
 <p align="center">
   <b>A code editor for the terminal that works like the IDE you already know.</b><br>
@@ -11,9 +15,9 @@
   &nbsp;·&nbsp; <a href="https://github.com/afraprg/codevim/releases">Release notes</a>
 </p>
 
-![codevim with the project explorer on the left showing Go, TypeScript and Python folders, main.go and orders.ts side by side, a suggestion popup listing the methods and fields of an http.Request with their types, and the terminal panel below with go test output](docs/images/hero.png)
+![CodeVim with the project explorer on the left showing Go, TypeScript and Python folders, main.go and orders.ts side by side, a suggestion popup listing the methods and fields of an http.Request with their types, and the terminal panel below with go test output](docs/images/hero.png)
 
-<p align="center"><i>A Go service with a TypeScript client in codevim: suggestions for <code>r.Co</code> come from the Go type checker, with signatures and types. The explorer marks changed (M) and new (U) files, and <code>go test</code> runs in the terminal panel.</i></p>
+<p align="center"><i>A Go service with a TypeScript client in CodeVim: suggestions for <code>r.Co</code> come from the Go type checker, with signatures and types. The explorer marks changed (M) and new (U) files, and <code>go test</code> runs in the terminal panel.</i></p>
 
 ### See it in a minute
 
@@ -23,11 +27,11 @@
 
 <p align="center"><i>Find a file, rename a variable with three carets, pick a suggestion, then refactor in three languages: Extract Variable in Go, Change Signature in TypeScript (the call in another file is updated too) and Extract Method in Python. Last, the terminal shows what changed and that the tests pass. Recorded from the real app; the keys pressed are shown at the bottom.</i></p>
 
-## Why codevim
+## Why CodeVim
 
 **⌨️ The shortcuts are already in your fingers.** Ctrl+Shift+N finds a file, Alt+J adds
 the next occurrence to the selection, Ctrl+D duplicates a line, Ctrl+/ comments it out.
-codevim uses the JetBrains keys of IntelliJ IDEA, GoLand, PyCharm and WebStorm (and the
+CodeVim uses the JetBrains keys of IntelliJ IDEA, GoLand, PyCharm and WebStorm (and the
 Cmd versions on macOS), so there is nothing to relearn and nothing to switch off.
 
 **💡 Suggestions as you type.** A popup lists what fits at the caret, best first: in Go,
@@ -44,7 +48,7 @@ Ctrl+Alt+← takes you back. In Go this is exact, from the type checker; in othe
 it is a smart text search.
 
 **✏️ Refactor safely.** Shift+F6 renames the name at the caret everywhere it's used. In Go,
-codevim checks the result before changing anything and warns you if the rename would
+CodeVim checks the result before changing anything and warns you if the rename would
 break the build or make a reference point at something else. In other languages you
 review the matches and untick the ones to leave alone. One Ctrl+Z undoes the whole
 rename, in every file. **Extract Method** (Ctrl+K Shift+M) turns the selected code
@@ -76,7 +80,7 @@ it's installed), and a command palette for every action.
 **🖥️ A terminal next to your code.** Run tests, git or your dev server in a panel under
 the editor, with your own shell and colours. One key moves between them.
 
-**🛟 Hard to lose work.** Saves are atomic and keep file permissions. codevim asks before
+**🛟 Hard to lose work.** Saves are atomic and keep file permissions. CodeVim asks before
 closing unsaved files, notices when a file changes on disk, and keeps a recovery copy
 of unsaved changes if it's killed. Your terminal is always restored.
 
@@ -161,7 +165,7 @@ Every Cmd shortcut also works with Ctrl, because most Mac terminals keep Cmd for
 themselves.
 
 **A Ctrl+Shift shortcut does the wrong thing?** Some terminals (macOS Terminal, GNOME
-Terminal, tmux without `extended-keys`) send Ctrl+Shift+F as Ctrl+F. codevim notices,
+Terminal, tmux without `extended-keys`) send Ctrl+Shift+F as Ctrl+F. CodeVim notices,
 says so in the status bar, and its hints show a key that works instead, usually a
 **Ctrl+K** sequence: press Ctrl+K, then the letter. In iTerm2, turn on **Report keys
 using CSI u**; kitty, WezTerm, Ghostty, Alacritty and Windows Terminal work as they are.
@@ -178,10 +182,10 @@ Press **Alt+1** (Cmd+1 on macOS) to move between the explorer and the editor.
 - **Several at once:** Shift+click or Shift+↑↓ selects a range, Ctrl+click picks
   single items, Ctrl+A selects everything.
 - **Move and copy:** drag files onto a folder to move them, or hold Alt to copy. Or use
-  Ctrl+X, Ctrl+C and Ctrl+V. Drop files from Finder onto codevim to copy them into the
+  Ctrl+X, Ctrl+C and Ctrl+V. Drop files from Finder onto CodeVim to copy them into the
   selected folder.
 - **Undo:** Ctrl+Z undoes the last file operation and Ctrl+Shift+Z redoes it. Deleted
-  files wait in codevim's trash for 7 days, so a delete can be undone too.
+  files wait in CodeVim's trash for 7 days, so a delete can be undone too.
 - **Git:** changed files are marked M, new files U, and the branch is in the status
   bar.
 
@@ -222,12 +226,12 @@ get a text search for declarations and whole-word uses in files of the same lang
 **Can it refactor?** It renames (Shift+F6 on any name), extracts a variable
 (Ctrl+Alt+V) or a method (Ctrl+K Shift+M), inlines (Ctrl+Alt+N), changes signatures
 (Ctrl+F6) and deletes safely (Alt+Delete), in Go and 16 other languages. In Go they're
-checked by the Go type checker, as in a JetBrains IDE. In the others codevim reads the code's
+checked by the Go type checker, as in a JetBrains IDE. In the others CodeVim reads the code's
 syntax: blocks, statements, parameters and calls. It's careful rather than clever: it
 refuses what it can't do safely and lists what to look over. Uses are found by name, so a
 method called `load` on an unrelated object is listed with the rest.
 
-**And a debugger?** No. codevim is a fast editor, not a language server client: no LSP,
+**And a debugger?** No. CodeVim is a fast editor, not a language server client: no LSP,
 debugger, git commands, plugins or Vim modes, by design.
 
 **Does it work over SSH and in tmux?** Yes. Copy and paste go through your local
@@ -239,7 +243,7 @@ terminal panel, which needs a Unix pseudo-terminal.
 
 **Which languages are highlighted?** Go, Python, JavaScript and TypeScript, Rust, Java,
 C and C++, C#, Ruby, PHP, HTML, CSS, JSON, YAML, TOML, Markdown, SQL, shell scripts,
-Dockerfiles, Makefiles and about 250 more. codevim picks the language from the file
+Dockerfiles, Makefiles and about 250 more. CodeVim picks the language from the file
 name, the extension or the `#!` line.
 
 **Can it open big files?** Yes. Editing stays instant in files with 100,000 lines, and a
@@ -248,7 +252,7 @@ can raise the limit).
 
 ## Privacy
 
-codevim never connects to the internet. There's no account, telemetry or update check.
+CodeVim never connects to the internet. There's no account, telemetry or update check.
 The only programs it starts are `git` (for the explorer's markers), `rg` (if you have
 it, for project search), `go` (to locate a Go file's imports for suggestions), your
 clipboard tool (`pbcopy`, `wl-copy`, `xclip`…) and, in the terminal panel, your shell.
@@ -277,10 +281,10 @@ deleted files, delete `~/.config/codevim` and `~/.local/state/codevim` (on Windo
 
 ## For developers
 
-codevim is written in Go, with no cgo and no runtime dependencies. To build it, run the
+CodeVim is written in Go, with no cgo and no runtime dependencies. To build it, run the
 tests, re-record the pictures above or read how it works, start with
 [docs/README.md](docs/README.md).
 
 ## License
 
-codevim is released under the [MIT License](LICENSE).
+CodeVim is released under the [MIT License](LICENSE).
