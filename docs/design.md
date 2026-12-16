@@ -309,6 +309,33 @@ class body, a C function definition), usages by whole word.
 Jumps from declarations, usages, Go to Line and Find in Project are recorded
 (at most 100) for Back and Forward.
 
+## Rename
+
+Rename builds on Find Usages. In Go, the occurrences are the name's
+declaration and uses in the packages that can see it; names declared
+outside the module (standard library, dependencies, builtins), `init`, `_`
+and imports without an explicit name are refused. Before anything is
+written, the searched packages are type-checked twice with a temporary
+importer that reads overlaid text, so that packages of the module importing
+each other see the edit: once as they are and once renamed. The rename is
+reported as unsafe when
+
+* the renamed code has errors the current code doesn't (messages compared
+  with the new name read as the old one, so existing errors don't count),
+* an edited identifier resolves to another object (the new name is
+  shadowed there), or
+* an identifier that wasn't edited resolves to the renamed object (the
+  rename captures another name's use).
+
+The user can still go ahead. Other languages rename whole-word matches in
+files of the same language, after review.
+
+Edits to open documents go through their buffers as one undo group each;
+other files are written atomically. The rename is remembered with each
+document's version after it and each file's content before and after, so
+that undo in any of the documents, while its last change is the rename,
+undoes it everywhere (skipping files changed since), and redo redoes it.
+
 ## Extensibility
 
 Language servers (diagnostics, rename, refactorings) are out of

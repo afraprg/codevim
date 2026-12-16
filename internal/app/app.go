@@ -143,21 +143,22 @@ type App struct {
 	mouse mouseState
 	geo   geometry
 
-	suggest     *suggestState
-	suggestMem  map[string]int // accepted suggestions, by label: when
-	suggestTick int
-	wordIdx     map[string]*wordIndex // project identifiers, by extension
-	goEngine    *complete.GoEngine
-	navBack     []navLoc // places to go back to, the latest last
-	navFwd      []navLoc
-	navSeq      int
-	navCancel   context.CancelFunc
-	hint        *hintState // parameter info, when shown
-	hintSeq     int
-	sigCache    map[string]sigCacheEntry
-	goSeq       int
-	goCancel    context.CancelFunc
-	goWarmed    map[string]bool // package directories loaded ahead of time
+	suggest      *suggestState
+	suggestMem   map[string]int // accepted suggestions, by label: when
+	suggestTick  int
+	wordIdx      map[string]*wordIndex // project identifiers, by extension
+	goEngine     *complete.GoEngine
+	navBack      []navLoc // places to go back to, the latest last
+	navFwd       []navLoc
+	navSeq       int
+	navCancel    context.CancelFunc
+	hint         *hintState // parameter info, when shown
+	hintSeq      int
+	sigCache     map[string]sigCacheEntry
+	lastRefactor *refactoring // the last rename, for undo across files
+	goSeq        int
+	goCancel     context.CancelFunc
+	goWarmed     map[string]bool // package directories loaded ahead of time
 
 	hlTimerPending   bool
 	idleTimerPending bool

@@ -2,6 +2,7 @@ package complete
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -283,5 +284,100 @@ func TestSplitParams(t *testing.T) {
 	want := `a int|f func(x, y int) error|m map[string]int|s = "a,b"|t: Dict[str, int]`
 	if got != want {
 		t.Errorf("got %s", got)
+	}
+}
+
+func TestGoRename(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("needs the go command")
+	}
+	root := t.TempDir()
+	write := func(rel, s string) {
+		p := filepath.Join(root, rel)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(s), 0o644)
+	}
+	write("go.mod", "module example.com/shop\n\ngo 1.22\n")
+	write("store/store.go", `package store
+
+type Store struct {
+	Path  string
+	count int
+}
+
+func Open(path string) *Store { return &Store{Path: path} }
+
+func (s *Store) Close() error { s.count = 0; return nil }
+`)
+	write("store/store_test.go", "package store\n\nimport \"testing\"\n\nfunc TestOpen(t *testing.T) { Open(\"x\").Close() }\n")
+	main := `package main
+
+import (
+	"fmt"
+
+	"example.com/shop/store"
+)
+
+func main() {
+	s := store.Open("x")
+	defer s.Close()
+	x := 1
+	{
+		y := 2
+		fmt.Println(x, y, s.Path)
+	}
+}
+`
+	write("main.go", main)
+	path := filepath.Join(root, "main.go")
+	e := NewGoEngine()
+	rename := func(at string, n int, to string) (RenamePlan, error) {
+		t.Helper()
+		off := strings.Index(main, at) + n
+		return e.Rename(context.Background(), GoRequest{Filename: path, Src: main, Offset: off}, to)
+	}
+	where := func(p RenamePlan) []string {
+		var out []string
+		for _, l := range p.Edits {
+			rel, _ := filepath.Rel(root, l.Path)
+			out = append(out, fmt.Sprintf("%s:%d", filepath.ToSlash(rel), l.Line+1))
+		}
+		return out
+	}
+
+	p, err := rename("s.Close", 3, "Shutdown")
+	if err != nil || len(p.Problems) > 0 {
+		t.Fatalf("Close → Shutdown: %v %v", err, p.Problems)
+	}
+	if got := strings.Join(where(p), " "); got != "main.go:11 store/store.go:10 store/store_test.go:5" {
+		t.Errorf("Close edits: %s", got)
+	}
+
+	for _, c := range []struct {
+		at      string
+		n       int
+		to      string
+		problem string
+	}{
+		{"s.Path", 3, "count", "count redeclared"},
+		{"x := 1", 0, "y", "would refer to another y"},
+		{"y := 2", 0, "x", "would refer to the renamed variable"},
+		{"store.Open", 7, "open", "main.go:10"},
+	} {
+		p, err := rename(c.at, c.n, c.to)
+		if err != nil || !strings.Contains(strings.Join(p.Problems, "\n"), c.problem) {
+			t.Errorf("%s → %s: %v, problems %q, want %q", c.at, c.to, err, p.Problems, c.problem)
+		}
+	}
+	for _, c := range []struct{ at, to, err string }{
+		{"fmt.Println", "Print2", "outside this project"},
+		{"x := 1", "1x", "not a valid Go name"},
+		{"x := 1", "x", "already called x"},
+		{"fmt.Println", "Println", ""},
+	} {
+		_, err := rename(c.at, strings.LastIndex(c.at, ".")+1, c.to)
+		if c.err != "" && (err == nil || !strings.Contains(err.Error(), c.err)) {
+			t.Errorf("%s → %s: %v, want %q", c.at, c.to, err, c.err)
+		}
 	}
 }

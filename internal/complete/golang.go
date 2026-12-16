@@ -31,8 +31,9 @@ import (
 // so they need the go command; without it, only the standard library and
 // the package itself are known.
 type GoEngine struct {
-	mu  sync.Mutex
-	imp *goImporter
+	mu      sync.Mutex
+	imp     *goImporter
+	onError func(error) // while set, receives the type checker's errors
 }
 
 // NewGoEngine returns an engine with nothing loaded yet.
@@ -220,7 +221,11 @@ func (e *GoEngine) checkFiles(ctx context.Context, fset *token.FileSet, files []
 	}
 	name := files[0].Name.Name
 	path := importPathOf(fset.Position(files[0].Package).Filename, name)
-	conf := types.Config{Importer: e.imp, FakeImportC: true, Error: func(error) {}}
+	conf := types.Config{Importer: e.imp, FakeImportC: true, Error: func(err error) {
+		if e.onError != nil {
+			e.onError(err)
+		}
+	}}
 	pkg, _ := conf.Check(path, fset, files, info)
 	if pkg == nil || ctx.Err() != nil {
 		return nil
@@ -523,6 +528,10 @@ type goImporter struct {
 	fail  map[string]time.Time      // imports that could not be found, and when
 	busy  map[string]bool
 	files int // files parsed into fset; the set is replaced when it grows large
+
+	// overlay is text to use instead of files', by path. Only a temporary
+	// importer has one, so that its packages are never kept.
+	overlay map[string]string
 }
 
 type imported struct {
@@ -590,7 +599,12 @@ func (im *goImporter) ImportFrom(path, dir string, _ types.ImportMode) (*types.P
 	defer delete(im.busy, bp.Dir)
 	var files []*ast.File
 	for _, name := range append(append([]string(nil), bp.GoFiles...), bp.CgoFiles...) {
-		f, _ := parser.ParseFile(im.fset, filepath.Join(bp.Dir, name), nil, parser.SkipObjectResolution)
+		p := filepath.Join(bp.Dir, name)
+		var src any
+		if text, ok := im.overlay[p]; ok {
+			src = text
+		}
+		f, _ := parser.ParseFile(im.fset, p, src, parser.SkipObjectResolution)
 		im.files++
 		if f != nil {
 			files = append(files, f)

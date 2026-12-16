@@ -86,6 +86,7 @@ var defaults = []def{
 	both("nav.matchingBracket", "ctrl+shift+m", "ctrl+k m"),
 	{cmd: "nav.declaration", linux: []string{"ctrl+b", "f12", "ctrl+k g"}, mac: []string{"cmd+b", "ctrl+b", "f12", "ctrl+k g"}},
 	both("nav.usages", "alt+f7", "shift+f12", "ctrl+k shift+g"),
+	both("refactor.rename", "shift+f6", "f2", "ctrl+k shift+r"),
 	{cmd: "nav.back", linux: []string{"ctrl+alt+left", "ctrl+k p"}, mac: []string{"cmd+[", "ctrl+alt+left", "ctrl+k p"}},
 	{cmd: "nav.forward", linux: []string{"ctrl+alt+right", "ctrl+k shift+p"}, mac: []string{"cmd+]", "ctrl+alt+right", "ctrl+k shift+p"}},
 
@@ -102,7 +103,6 @@ var defaults = []def{
 	{cmd: "view.toggleExplorer", linux: []string{"alt+1", "ctrl+k e"}, mac: []string{"cmd+1", "alt+1", "ctrl+k e"}},
 	both("view.revealInExplorer", "alt+f1", "ctrl+k r"),
 	both("view.contextMenu", "shift+f10", "ctrl+k c"),
-	both("file.rename", "shift+f6"),
 	both("view.toggleTerminal", "alt+f12", "ctrl+`", "ctrl+k t"),
 	both("pane.splitRight", "ctrl+k \\"),
 	both("pane.splitDown", "ctrl+k -"),

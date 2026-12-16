@@ -72,7 +72,7 @@ GoLand shortcut.
 | Previous tab | Ctrl+Shift+Tab, Alt+Left | Ctrl+Shift+Tab, Cmd+Shift+[ | Ctrl+PgUp, Ctrl+K ← |
 | Move tab left / right | Ctrl+Shift+PgUp / PgDn | same | Ctrl+K , / Ctrl+K . |
 | Recent files | Ctrl+E | Cmd+E | Ctrl+E |
-| Rename current file | Shift+F6 | Shift+F6 | palette |
+| Rename current file | Shift+F6 (on no name), explorer | same | palette |
 
 ### Editing
 
@@ -152,12 +152,22 @@ false` stops it opening by itself.
 | Go to declaration (on a declaration: its usages) | Ctrl+B, F12, Ctrl+Click | Cmd+B, Ctrl+B, F12 | Ctrl+K G |
 | Find usages | Alt+F7, Shift+F12 | Alt+F7, Shift+F12 | Ctrl+K Shift+G |
 | Back / forward | Ctrl+Alt+← / → | Cmd+[ / Cmd+], Ctrl+Alt+← / → | Ctrl+K P / Ctrl+K Shift+P |
+| Rename the symbol at the caret | Shift+F6, F2 | Shift+F6, F2 | Ctrl+K Shift+R |
 
 Back and forward move through the places you jumped from: declarations,
 usages, Go to Line and Find in Project results. Usages always open in a
 list, even a single one, so you choose where to go: the first usage after
 the caret is selected, typing filters by text or file, and Enter opens the
 selected usage.
+
+Rename asks for the new name, then, in Go, renames every occurrence in the
+module, or first lists the problems the rename would cause (**Rename
+Anyway** or **Cancel**). In other languages it lists the whole-word matches
+in files of the same language: **Space** unticks or ticks one, **Enter**
+renames the ticked ones. Open files are changed in the editor (save them as
+usual); other files are rewritten on disk. **Ctrl+Z** in any changed file
+undoes the rename in all of them, and **Ctrl+Shift+Z** redoes it. Shift+F6
+with no name at the caret renames the file instead.
 
 ### Search
 

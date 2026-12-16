@@ -389,6 +389,7 @@ func (a *App) editorMenu() []menuItem {
 		menuSep(),
 		{label: "Go to Declaration", cmd: "nav.declaration"},
 		{label: "Find Usages", cmd: "nav.usages"},
+		{label: "Rename…", cmd: "refactor.rename"},
 		menuSep(),
 		{label: "Select All", cmd: "edit.selectAll"},
 		{label: "Toggle Line Comment", cmd: "edit.toggleComment"},

@@ -58,15 +58,30 @@ func (e *GoEngine) Usages(ctx context.Context, req GoRequest, progress func(done
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	defer e.endRequest()
+	u, err := e.usages(ctx, req, progress)
+	return u.sym, u.locs, err
+}
+
+// found is what usages found.
+type found struct {
+	sym  Symbol
+	obj  types.Object
+	chk  *checked
+	locs []Location
+	dirs []string // the package directories searched
+}
+
+func (e *GoEngine) usages(ctx context.Context, req GoRequest, progress func(done, total int)) (found, error) {
 	chk, obj, id := e.resolve(ctx, req)
 	if obj == nil {
-		return Symbol{}, nil, ErrNoSymbol
+		return found{}, ErrNoSymbol
 	}
 	sym := e.symbol(chk, obj, id, req)
+	u := found{sym: sym, obj: obj, chk: chk}
 	keys := &keyer{e: e, owners: map[*types.Package]map[*types.Var]string{}}
 	key := keys.key(obj, chk)
 	if key == "" {
-		return sym, nil, fmt.Errorf("%s is built into Go", obj.Name())
+		return u, fmt.Errorf("%s is built into Go", obj.Name())
 	}
 
 	// Where to look: the package itself for local and unexported names,
@@ -89,7 +104,7 @@ func (e *GoEngine) Usages(ctx context.Context, req GoRequest, progress func(done
 	}
 	for i, dir := range dirs {
 		if ctx.Err() != nil {
-			return sym, nil, ctx.Err()
+			return u, ctx.Err()
 		}
 		if progress != nil {
 			progress(i, len(dirs))
@@ -144,7 +159,8 @@ func (e *GoEngine) Usages(ctx context.Context, req GoRequest, progress func(done
 		return a.Col < b.Col
 	})
 	FillText(locs, overlay)
-	return sym, locs, nil
+	u.locs, u.dirs = locs, dirs
+	return u, nil
 }
 
 func (e *GoEngine) endRequest() {

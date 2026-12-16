@@ -113,11 +113,17 @@ func registerCommands(a *App) {
 	add("edit.unindent", "Edit", "Unindent", withView(func(a *App, v *editor.View) { v.Unindent() }))
 	add("edit.indent", "Edit", "Indent Selection", withView(func(a *App, v *editor.View) { v.Indent() }))
 	add("edit.undo", "Edit", "Undo", withView(func(a *App, v *editor.View) {
+		if t := a.activeTab(); t != nil && a.undoRefactoring(t.ds, true) {
+			return
+		}
 		if !v.Undo() {
 			a.infof("Nothing to undo")
 		}
 	}))
 	add("edit.redo", "Edit", "Redo", withView(func(a *App, v *editor.View) {
+		if t := a.activeTab(); t != nil && a.undoRefactoring(t.ds, false) {
+			return
+		}
 		if !v.Redo() {
 			a.infof("Nothing to redo")
 		}
@@ -264,6 +270,7 @@ func registerCommands(a *App) {
 	}))
 	add("nav.declaration", "Navigate", "Go to Declaration", func(a *App) { a.focusEditorForNav(); a.goToDeclaration() })
 	add("nav.usages", "Navigate", "Find Usages", func(a *App) { a.focusEditorForNav(); a.findUsages() })
+	add("refactor.rename", "Refactor", "Rename…", func(a *App) { a.renameSymbol() })
 	add("nav.back", "Navigate", "Back", func(a *App) { a.navigate(-1) })
 	add("nav.forward", "Navigate", "Forward", func(a *App) { a.navigate(1) })
 

@@ -43,6 +43,12 @@ lists where the name is used, and you pick one. Alt+F7 lists every usage across 
 Ctrl+Alt+← takes you back. In Go this is exact, from the type checker; in other languages
 it is a smart text search.
 
+**✏️ Rename safely.** Shift+F6 renames the name at the caret everywhere it's used. In Go,
+codevim checks the result before changing anything and warns you if the rename would
+break the build or make a reference point at something else. In other languages you
+review the matches and untick the ones to leave alone. One Ctrl+Z undoes the whole
+rename, in every file.
+
 **⚡ Starts like a command, works like an IDE.** It opens a 10,000-line file and draws it
 in under 7 ms, stays instant in files with 100,000 lines, and uses no CPU while you
 think. Run it over SSH, inside tmux, or next to your shell.
@@ -122,6 +128,7 @@ These shortcuts get you most of the way. Everything else is in the command palet
 | Open a file by name / a recent file | Ctrl+Shift+N, Ctrl+P / Ctrl+E | Cmd+Shift+O, Ctrl+P / Cmd+E |
 | Find / replace / find in project | Ctrl+F / Ctrl+R / Ctrl+Shift+F | Cmd+F / Cmd+R / Cmd+Shift+F |
 | Go to declaration / find usages | Ctrl+B, Ctrl+Click / Alt+F7 | Cmd+B, Ctrl+B / Alt+F7 |
+| Rename a symbol | Shift+F6, F2 | Shift+F6, F2 |
 | Back / forward | Ctrl+Alt+← / → | Cmd+[ / Cmd+], Ctrl+Alt+← / → |
 | Go to line | Ctrl+G | Cmd+L |
 | Save / save all | Ctrl+S / Ctrl+K S | Cmd+S / Ctrl+K S |
@@ -195,8 +202,12 @@ their keywords and the names used in your files and project.
 type checker, so `Close` on a file finds that method and not every `Close`. Other languages
 get a text search for declarations and whole-word uses in files of the same language.
 
-**And refactoring, a debugger?** No. codevim is a fast editor, not a language server
-client: no LSP, refactorings, debugger, git commands, plugins or Vim modes, by design.
+**Can it refactor?** It renames: Shift+F6 on any name. In Go the rename is checked by the
+type checker across the module, like GoLand's. Other refactorings (extract, inline, change
+signature) aren't there.
+
+**And a debugger?** No. codevim is a fast editor, not a language server client: no LSP,
+debugger, git commands, plugins or Vim modes, by design.
 
 **Does it work over SSH and in tmux?** Yes. Copy and paste go through your local
 clipboard (OSC 52) when the server has no clipboard tool. In tmux, set
@@ -230,9 +241,12 @@ deleted files, delete `~/.config/codevim` and `~/.local/state/codevim` (on Windo
 ## Known limitations
 
 - The terminal panel is not available on Windows.
-- Suggestions, declarations and usages know types only in Go. Elsewhere they come from
-  the text of your files, so they can offer a name that doesn't fit at the caret, or a
-  usage of another thing with the same name.
+- Suggestions, declarations, usages and renames know types only in Go. Elsewhere they come
+  from the text of your files, so they can offer a name that doesn't fit at the caret, or
+  a usage of another thing with the same name (renames show the matches to review first).
+- A Go rename changes the code, not comments or strings that mention the name. A method
+  that implements an interface is renamed alone; the check then reports the interface
+  that no longer matches.
 - Files are read as UTF-8, with or without a BOM. Other encodings and binary files are
   refused rather than corrupted.
 - In big files, an edit that changes how *earlier* lines are highlighted (typing `*/` to
