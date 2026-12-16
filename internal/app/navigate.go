@@ -140,7 +140,7 @@ func (a *App) goToDeclaration() {
 				case errors.Is(err, complete.ErrNoSymbol):
 					a.textDeclaration(tg)
 				case sym.AtDecl:
-					a.showUsages(tg, true)
+					a.showUsages(tg)
 				case sym.Decl.Path == "":
 					a.infof("%s is built into Go and has no source", sym.Name)
 				default:
@@ -183,7 +183,7 @@ func (a *App) textDeclaration(tg navTarget) {
 		case len(locs) == 0:
 			a.infof("No declaration of %s found", tg.word)
 		case len(locs) == 1 && here(locs[0]):
-			a.showUsages(tg, true)
+			a.showUsages(tg)
 		case len(locs) == 1:
 			a.jumpTo(locs[0])
 		default:
@@ -199,29 +199,24 @@ func (a *App) findUsages() {
 		a.infof("No name at the caret")
 		return
 	}
-	a.showUsages(tg, false)
+	a.showUsages(tg)
 }
 
-// showUsages finds and lists the usages of tg. fromDecl is set when Go to
-// Declaration was used on the declaration: a single usage is then opened
-// directly.
-func (a *App) showUsages(tg navTarget, fromDecl bool) {
+// showUsages finds the usages of tg and lists them in a dialog, even when
+// there is only one, so that the user picks where to go.
+func (a *App) showUsages(tg navTarget) {
 	ctx, seq := a.navStart()
 	a.navBusy(seq, fmt.Sprintf("Finding usages of %s…", tg.word))
 	show := func(name string, locs []complete.Location, approx bool) {
 		uses := 0
-		var only complete.Location
 		for _, l := range locs {
 			if !l.Decl {
 				uses++
-				only = l
 			}
 		}
 		switch {
 		case uses == 0:
 			a.infof("%s is not used anywhere", name)
-		case fromDecl && uses == 1:
-			a.jumpTo(only)
 		default:
 			title := "Usages of " + name
 			if approx {
@@ -355,8 +350,8 @@ func (a *App) locationsDialog(title, name string, locs []complete.Location, noun
 	files := map[string]bool{}
 	uses := 0
 	for _, l := range locs {
-		files[l.Path] = true
-		if !l.Decl {
+		if !l.Decl || noun != "usage" {
+			files[l.Path] = true
 			uses++
 		}
 	}
@@ -404,18 +399,33 @@ func (a *App) locationsDialog(title, name string, locs []complete.Location, noun
 		a.jumpTo(it.data.(complete.Location))
 	}
 	d.refresh()
-	// Start on the first usage in the current file, after the caret.
-	if t := a.activeTab(); t != nil {
-		c := t.view.Primary().Pos
-		for i, it := range d.items {
-			l := it.data.(complete.Location)
-			if l.Path == t.ds.doc.Path && (l.Line > c.Line || l.Line == c.Line && l.Col+l.Len > c.Col) {
-				d.sel = i
+	// Start on the first usage after the caret in the current file, else on
+	// the first usage: never on the declaration, which is where the caret is
+	// when Go to Declaration lists usages.
+	first, after := -1, -1
+	t := a.activeTab()
+	for i, it := range d.items {
+		l := it.data.(complete.Location)
+		if l.Decl && noun == "usage" {
+			continue
+		}
+		if first < 0 {
+			first = i
+		}
+		if t != nil && l.Path == t.ds.doc.Path {
+			c := t.view.Primary().Pos
+			if l.Line > c.Line || l.Line == c.Line && l.Col+l.Len > c.Col {
+				after = i
 				break
 			}
 		}
-		d.ensureVisible()
 	}
+	if after >= 0 {
+		d.sel = after
+	} else if first >= 0 {
+		d.sel = first
+	}
+	d.ensureVisible()
 	a.openDialog(d)
 }
 

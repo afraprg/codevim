@@ -122,8 +122,15 @@ func main() {
 	h.press("ctrl+alt+right")
 	h.waitWhere("store/store.go", 11)
 
-	// On the declaration, Ctrl+B goes to the only usage.
+	// On the declaration, Ctrl+B lists the usages, even a single one, and
+	// the user picks where to go.
 	h.press("ctrl+b")
+	h.waitScreen("Usages of Close")
+	h.wantScreen("1 usage in 1 file")
+	if f, _ := h.where(); f != "store/store.go" {
+		t.Fatalf("Ctrl+B on the declaration jumped to %s instead of listing the usage", f)
+	}
+	h.press("enter")
 	h.waitWhere("main.go", 7)
 
 	// A local variable.
@@ -170,7 +177,7 @@ func TestNavigateText(t *testing.T) {
 
 	h.press("shift+f12")
 	h.waitScreen("Usages of helper (text matches)")
-	h.wantScreen("2 usages in 2 files") // not helpers, not notes.txt
+	h.wantScreen("2 usages in 1 file") // in app.py: not helpers, not notes.txt
 	h.wantScreen("app.py:3")
 	h.press("esc")
 

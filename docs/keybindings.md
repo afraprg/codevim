@@ -142,8 +142,10 @@ System Settings → Keyboard → Keyboard Shortcuts → Input Sources.
 | Back / forward | Ctrl+Alt+← / → | Cmd+[ / Cmd+], Ctrl+Alt+← / → | Ctrl+K P / Ctrl+K Shift+P |
 
 Back and forward move through the places you jumped from: declarations,
-usages, Go to Line and Find in Project results. In the usages list, typing
-filters by text or file and Enter opens the selected usage.
+usages, Go to Line and Find in Project results. Usages always open in a
+list, even a single one, so you choose where to go: the first usage after
+the caret is selected, typing filters by text or file, and Enter opens the
+selected usage.
 
 ### Search
 

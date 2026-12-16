@@ -38,7 +38,7 @@ parentheses.
 
 **🧭 Go to declaration, find usages.** Ctrl+B (or Ctrl+Click) jumps to where a name is
 declared, in your code, a dependency or the standard library; on the declaration itself it
-shows where the name is used. Alt+F7 lists every usage across the project, and
+lists where the name is used, and you pick one. Alt+F7 lists every usage across the project, and
 Ctrl+Alt+← takes you back. In Go this is exact, from the type checker; in other languages
 it is a smart text search.
 
