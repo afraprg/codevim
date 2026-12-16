@@ -36,6 +36,12 @@ signatures, straight from the Go type checker; in every language, keywords and t
 names used in your files. Enter inserts, Tab replaces, and a function arrives with its
 parentheses.
 
+**🧭 Go to declaration, find usages.** Ctrl+B (or Ctrl+Click) jumps to where a name is
+declared, in your code, a dependency or the standard library; on the declaration itself it
+shows where the name is used. Alt+F7 lists every usage across the project, and
+Ctrl+Alt+← takes you back. In Go this is exact, from the type checker; in other languages
+it is a smart text search.
+
 **⚡ Starts like a command, works like an IDE.** It opens a 10,000-line file and draws it
 in under 7 ms, stays instant in files with 100,000 lines, and uses no CPU while you
 think. Run it over SSH, inside tmux, or next to your shell.
@@ -113,6 +119,8 @@ These shortcuts get you most of the way. Everything else is in the command palet
 | Show code suggestions | Ctrl+Space | Ctrl+Space, Ctrl+K Space |
 | Open a file by name / a recent file | Ctrl+Shift+N, Ctrl+P / Ctrl+E | Cmd+Shift+O, Ctrl+P / Cmd+E |
 | Find / replace / find in project | Ctrl+F / Ctrl+R / Ctrl+Shift+F | Cmd+F / Cmd+R / Cmd+Shift+F |
+| Go to declaration / find usages | Ctrl+B, Ctrl+Click / Alt+F7 | Cmd+B, Ctrl+B / Alt+F7 |
+| Back / forward | Ctrl+Alt+← / → | Cmd+[ / Cmd+], Ctrl+Alt+← / → |
 | Go to line | Ctrl+G | Cmd+L |
 | Save / save all | Ctrl+S / Ctrl+K S | Cmd+S / Ctrl+K S |
 | Duplicate / delete / comment a line | Ctrl+D / Ctrl+Y / Ctrl+/ | Cmd+D / Cmd+Backspace / Cmd+/ |
@@ -180,8 +188,12 @@ shows them anywhere. For Go they come from the Go type checker, so you see a val
 real fields and methods with their types; this needs Go installed. Other languages get
 their keywords and the names used in your files and project.
 
-**And go to definition, refactoring, a debugger?** No. codevim is a fast editor, not a
-language server client: no LSP, debugger, git commands, plugins or Vim modes, by design.
+**Can it go to a definition and find usages?** Yes: Ctrl+B and Alt+F7. In Go they use the
+type checker, so `Close` on a file finds that method and not every `Close`. Other languages
+get a text search for declarations and whole-word uses in files of the same language.
+
+**And refactoring, a debugger?** No. codevim is a fast editor, not a language server
+client: no LSP, refactorings, debugger, git commands, plugins or Vim modes, by design.
 
 **Does it work over SSH and in tmux?** Yes. Copy and paste go through your local
 clipboard (OSC 52) when the server has no clipboard tool. In tmux, set
@@ -215,8 +227,9 @@ deleted files, delete `~/.config/codevim` and `~/.local/state/codevim` (on Windo
 ## Known limitations
 
 - The terminal panel is not available on Windows.
-- Suggestions know types only in Go. Elsewhere they are keywords and names from your
-  files, so they can offer a name that doesn't fit at the caret.
+- Suggestions, declarations and usages know types only in Go. Elsewhere they come from
+  the text of your files, so they can offer a name that doesn't fit at the caret, or a
+  usage of another thing with the same name.
 - Files are read as UTF-8, with or without a BOM. Other encodings and binary files are
   refused rather than corrupted.
 - In big files, an edit that changes how *earlier* lines are highlighted (typing `*/` to

@@ -83,6 +83,10 @@ var defaults = []def{
 	{cmd: "view.scrollDown", linux: []string{"ctrl+down"}, mac: []string{}},
 	{cmd: "nav.gotoLine", linux: []string{"ctrl+g"}, mac: []string{"cmd+l", "ctrl+l"}},
 	both("nav.matchingBracket", "ctrl+shift+m", "ctrl+k m"),
+	{cmd: "nav.declaration", linux: []string{"ctrl+b", "f12", "ctrl+k g"}, mac: []string{"cmd+b", "ctrl+b", "f12", "ctrl+k g"}},
+	both("nav.usages", "alt+f7", "shift+f12", "ctrl+k shift+g"),
+	{cmd: "nav.back", linux: []string{"ctrl+alt+left", "ctrl+k p"}, mac: []string{"cmd+[", "ctrl+alt+left", "ctrl+k p"}},
+	{cmd: "nav.forward", linux: []string{"ctrl+alt+right", "ctrl+k shift+p"}, mac: []string{"cmd+]", "ctrl+alt+right", "ctrl+k shift+p"}},
 
 	// Search.
 	{cmd: "find.find", linux: []string{"ctrl+f"}, mac: []string{"cmd+f", "ctrl+f"}},

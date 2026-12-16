@@ -413,9 +413,6 @@ func (a *App) noteSavedForSuggest(path string) {
 
 // requestGo asks the type checker for the session's suggestions.
 func (a *App) requestGo(s *suggestState) {
-	if a.goEngine == nil {
-		a.goEngine = complete.NewGoEngine()
-	}
 	a.goSeq++
 	s.goReq = a.goSeq
 	id := s.goReq
@@ -432,7 +429,7 @@ func (a *App) requestGo(s *suggestState) {
 	req := complete.GoRequest{Filename: d.Path, Src: src, Offset: offset, Overlay: overlay}
 	ctx, cancel := context.WithCancel(a.ctx)
 	a.goCancel = cancel
-	eng := a.goEngine
+	eng := a.goEng()
 	a.goSafe(func(context.Context) {
 		res := eng.Complete(ctx, req)
 		cancel()

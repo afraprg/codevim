@@ -384,6 +384,12 @@ func (a *App) mouseDown(x, y int, mods tcell.ModMask) {
 	case mods&(tcell.ModAlt|tcell.ModMeta) != 0:
 		v.ToggleCursorAt(pos)
 		return
+	case mods&tcell.ModCtrl != 0 && clicks == 1:
+		// Ctrl+Click: go to the declaration of the name clicked.
+		v.SetCursor(pos)
+		v.Doc.SealUndo()
+		a.goToDeclaration()
+		return
 	case mods&tcell.ModShift != 0:
 		v.ExtendTo(pos)
 	case clicks == 2:

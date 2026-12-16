@@ -256,6 +256,10 @@ func registerCommands(a *App) {
 			a.infof("No matching bracket")
 		}
 	}))
+	add("nav.declaration", "Navigate", "Go to Declaration", func(a *App) { a.focusEditorForNav(); a.goToDeclaration() })
+	add("nav.usages", "Navigate", "Find Usages", func(a *App) { a.focusEditorForNav(); a.findUsages() })
+	add("nav.back", "Navigate", "Back", func(a *App) { a.navigate(-1) })
+	add("nav.forward", "Navigate", "Forward", func(a *App) { a.navigate(1) })
 
 	// --- find ---
 	add("find.find", "Find", "Find in File", func(a *App) { a.openFind(false) })

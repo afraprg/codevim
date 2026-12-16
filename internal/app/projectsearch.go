@@ -205,6 +205,8 @@ func (a *App) openHit(h search.Hit) {
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(a.root, path)
 	}
+	a.pushNav()
+	a.navFwd = a.navFwd[:0]
 	if err := a.openFile(path, 0, 0); err != nil {
 		a.errorf("%v", err)
 		return

@@ -98,7 +98,7 @@ var namedKeys = map[string]tcell.Key{
 	"enter": tcell.KeyEnter, "esc": tcell.KeyEsc, "tab": tcell.KeyTab, "backspace": tcell.KeyBackspace,
 	"delete": tcell.KeyDelete, "up": tcell.KeyUp, "down": tcell.KeyDown, "left": tcell.KeyLeft,
 	"right": tcell.KeyRight, "home": tcell.KeyHome, "end": tcell.KeyEnd, "pgup": tcell.KeyPgUp,
-	"pgdn": tcell.KeyPgDn, "f1": tcell.KeyF1, "f2": tcell.KeyF2, "f3": tcell.KeyF3, "f5": tcell.KeyF5, "f6": tcell.KeyF6, "f10": tcell.KeyF10, "f12": tcell.KeyF12,
+	"pgdn": tcell.KeyPgDn, "f1": tcell.KeyF1, "f2": tcell.KeyF2, "f3": tcell.KeyF3, "f5": tcell.KeyF5, "f6": tcell.KeyF6, "f7": tcell.KeyF7, "f10": tcell.KeyF10, "f12": tcell.KeyF12,
 	"insert": tcell.KeyInsert,
 }
 

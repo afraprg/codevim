@@ -193,6 +193,8 @@ func (a *App) gotoLinePrompt() {
 		if line > v.Doc.LineCount() {
 			line = v.Doc.LineCount()
 		}
+		a.pushNav()
+		a.navFwd = a.navFwd[:0]
 		a.gotoLineCol(v, line, col)
 		v.CenterOn(v.Primary().Pos)
 		a.focus = focusEditor

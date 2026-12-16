@@ -133,6 +133,18 @@ System Settings → Keyboard → Keyboard Shortcuts → Input Sources.
 | Extend selection | add Shift to any of the above | add Shift |
 | Go to line[:column] | Ctrl+G | Cmd+L (Ctrl+L) |
 
+### Code navigation
+
+| Command | Linux / Windows | macOS | Fallbacks |
+|---|---|---|---|
+| Go to declaration (on a declaration: its usages) | Ctrl+B, F12, Ctrl+Click | Cmd+B, Ctrl+B, F12 | Ctrl+K G |
+| Find usages | Alt+F7, Shift+F12 | Alt+F7, Shift+F12 | Ctrl+K Shift+G |
+| Back / forward | Ctrl+Alt+← / → | Cmd+[ / Cmd+], Ctrl+Alt+← / → | Ctrl+K P / Ctrl+K Shift+P |
+
+Back and forward move through the places you jumped from: declarations,
+usages, Go to Line and Find in Project results. In the usages list, typing
+filters by text or file and Enter opens the selected usage.
+
 ### Search
 
 | Command | Linux / Windows | macOS | Fallbacks |

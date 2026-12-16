@@ -148,6 +148,10 @@ type App struct {
 	suggestTick int
 	wordIdx     map[string]*wordIndex // project identifiers, by extension
 	goEngine    *complete.GoEngine
+	navBack     []navLoc // places to go back to, the latest last
+	navFwd      []navLoc
+	navSeq      int
+	navCancel   context.CancelFunc
 	goSeq       int
 	goCancel    context.CancelFunc
 	goWarmed    map[string]bool // package directories loaded ahead of time

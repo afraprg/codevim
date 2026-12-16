@@ -271,9 +271,34 @@ is IDE-like: case-insensitive, by prefix or by the starts of the words in an
 identifier, with the first character at a word start; scores add the
 source's relevance and recently accepted suggestions.
 
+## Code navigation
+
+Go to Declaration and Find Usages share the suggestion engine's type
+checker. For Go files:
+
+* **Declaration**: the package is checked with bodies and the identifier at
+  the caret looked up in `types.Info` (Uses, then Defs, then a type switch's
+  implicit objects). Imported objects carry positions in the importer's file
+  set, so a declaration in the standard library or the module cache opens
+  like any file; predeclared names open `$GOROOT/src/builtin/builtin.go`.
+* **Usages**: an object is identified by a key that survives separate
+  type-checks: `pkgpath.Name`, `pkgpath.Type.Method`, `pkgpath.Type.Field`,
+  or the file and offset of a local. The package is checked with its tests,
+  then, for an exported name, every package of the module whose files
+  import it (found by parsing import clauses only). Each one's Defs and Uses
+  are matched by key. Results are listed in a filterable dialog.
+
+Other languages (and Go code the checker can't place) search the project's
+files of the same language: declarations by a pattern of common declaration
+forms (`func`, `def`, `class`, `fn`, `let x = () =>`, a method header in a
+class body, a C function definition), usages by whole word.
+
+Jumps from declarations, usages, Go to Line and Find in Project are recorded
+(at most 100) for Back and Forward.
+
 ## Extensibility
 
-Language servers (diagnostics, go to definition, refactorings) are out of
+Language servers (diagnostics, rename, refactorings) are out of
 scope. The hooks they would need already exist: documents broadcast changes
 (an LSP client would subscribe and send `didChange`), commands are registered
 by ID, the renderer draws spans per line (diagnostics would add another span

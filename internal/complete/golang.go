@@ -97,56 +97,13 @@ func (e *GoEngine) Complete(ctx context.Context, req GoRequest) GoResult {
 	}
 	src := req.Src[:ws] + cursorIdent + req.Src[end:]
 
-	fset := token.NewFileSet()
-	const mode = parser.AllErrors | parser.SkipObjectResolution
-	cur, _ := parser.ParseFile(fset, req.Filename, src, mode)
-	if cur == nil || cur.Name == nil || ctx.Err() != nil {
+	chk := e.check(ctx, req.Filename, src, req.Overlay, strings.HasSuffix(req.Filename, "_test.go"))
+	if chk == nil {
 		return GoResult{}
 	}
-	files := []*ast.File{cur}
-	isTest := strings.HasSuffix(req.Filename, "_test.go")
-	entries, _ := os.ReadDir(dir)
-	var total int
-	for _, de := range entries {
-		name := de.Name()
-		p := filepath.Join(dir, name)
-		if de.IsDir() || !strings.HasSuffix(name, ".go") || p == req.Filename ||
-			(!isTest && strings.HasSuffix(name, "_test.go")) || len(files) >= maxPackageFiles {
-			continue
-		}
-		if ok, err := e.imp.ctxt.MatchFile(dir, name); err != nil || !ok {
-			continue
-		}
-		var text any
-		if s, ok := req.Overlay[p]; ok {
-			text = s
-			total += len(s)
-		} else if fi, err := de.Info(); err == nil {
-			total += int(fi.Size())
-		}
-		if total > maxPackageBytes {
-			break
-		}
-		f, _ := parser.ParseFile(fset, p, text, mode)
-		if f != nil && f.Name != nil && f.Name.Name == cur.Name.Name {
-			files = append(files, f)
-		}
-	}
-	if ctx.Err() != nil {
-		return GoResult{}
-	}
-
-	info := &types.Info{
-		Types:  map[ast.Expr]types.TypeAndValue{},
-		Defs:   map[*ast.Ident]types.Object{},
-		Uses:   map[*ast.Ident]types.Object{},
-		Scopes: map[ast.Node]*types.Scope{},
-	}
-	conf := types.Config{Importer: e.imp, FakeImportC: true, Error: func(error) {}}
-	pkg, _ := conf.Check(cur.Name.Name, fset, files, info)
-	if pkg == nil || ctx.Err() != nil {
-		return GoResult{}
-	}
+	cur, pkg := chk.cur, chk.pkg
+	info := chk.info
+	fset := chk.fset
 	qf := func(p *types.Package) string {
 		if p == nil || p == pkg {
 			return ""
@@ -183,6 +140,130 @@ func (e *GoEngine) Complete(ctx context.Context, req GoRequest) GoResult {
 		return GoResult{Items: members(tv.Type, pkg, qf, tv.IsType()), Member: true, OK: true}
 	}
 	return GoResult{Items: scopeItems(pkg, pos, qf), OK: true}
+}
+
+// checked is a type-checked package.
+type checked struct {
+	fset  *token.FileSet
+	files []*ast.File
+	cur   *ast.File // the file the request is about, if any
+	pkg   *types.Package
+	info  *types.Info
+}
+
+const parseMode = parser.AllErrors | parser.SkipObjectResolution
+
+// check type-checks, with function bodies, the package of the file at path
+// whose text is src: the file and the other files of its directory in the
+// same package (test files too when tests is true). overlay holds unsaved
+// text by path.
+func (e *GoEngine) check(ctx context.Context, path, src string, overlay map[string]string, tests bool) *checked {
+	fset := token.NewFileSet()
+	cur, _ := parser.ParseFile(fset, path, src, parseMode)
+	if cur == nil || cur.Name == nil || ctx.Err() != nil {
+		return nil
+	}
+	files := []*ast.File{cur}
+	files = append(files, e.parseDir(fset, filepath.Dir(path), cur.Name.Name, path, overlay, tests)...)
+	if ctx.Err() != nil {
+		return nil
+	}
+	return e.checkFiles(ctx, fset, files, cur)
+}
+
+// parseDir parses the Go files of dir in package name, except skip, within
+// the limits on a package's size.
+func (e *GoEngine) parseDir(fset *token.FileSet, dir, name, skip string, overlay map[string]string, tests bool) []*ast.File {
+	entries, _ := os.ReadDir(dir)
+	var files []*ast.File
+	var total int
+	for _, de := range entries {
+		fn := de.Name()
+		p := filepath.Join(dir, fn)
+		if de.IsDir() || !strings.HasSuffix(fn, ".go") || p == skip ||
+			(!tests && strings.HasSuffix(fn, "_test.go")) || len(files) >= maxPackageFiles {
+			continue
+		}
+		if ok, err := e.imp.ctxt.MatchFile(dir, fn); err != nil || !ok {
+			continue
+		}
+		var text any
+		if s, ok := overlay[p]; ok {
+			text = s
+			total += len(s)
+		} else if fi, err := de.Info(); err == nil {
+			total += int(fi.Size())
+		}
+		if total > maxPackageBytes {
+			break
+		}
+		f, _ := parser.ParseFile(fset, p, text, parseMode)
+		if f != nil && f.Name != nil && (name == "" || f.Name.Name == name) {
+			files = append(files, f)
+		}
+	}
+	return files
+}
+
+// checkFiles type-checks files as one package, named by its import path so
+// that its objects compare with those of packages that import it.
+func (e *GoEngine) checkFiles(ctx context.Context, fset *token.FileSet, files []*ast.File, cur *ast.File) *checked {
+	if len(files) == 0 {
+		return nil
+	}
+	info := &types.Info{
+		Types:     map[ast.Expr]types.TypeAndValue{},
+		Defs:      map[*ast.Ident]types.Object{},
+		Uses:      map[*ast.Ident]types.Object{},
+		Scopes:    map[ast.Node]*types.Scope{},
+		Implicits: map[ast.Node]types.Object{},
+	}
+	name := files[0].Name.Name
+	path := importPathOf(fset.Position(files[0].Package).Filename, name)
+	conf := types.Config{Importer: e.imp, FakeImportC: true, Error: func(error) {}}
+	pkg, _ := conf.Check(path, fset, files, info)
+	if pkg == nil || ctx.Err() != nil {
+		return nil
+	}
+	return &checked{fset: fset, files: files, cur: cur, pkg: pkg, info: info}
+}
+
+// importPathOf returns the import path of the package of a file: its
+// module's path and the directory below the module, "_test" added for an
+// external test package. Outside a module it is the package name.
+func importPathOf(file, pkgName string) string {
+	dir := filepath.Dir(file)
+	root, mod := moduleOf(dir)
+	if mod == "" {
+		return pkgName
+	}
+	path := mod
+	if rel, err := filepath.Rel(root, dir); err == nil && rel != "." {
+		path += "/" + filepath.ToSlash(rel)
+	}
+	if strings.HasSuffix(pkgName, "_test") {
+		path += "_test"
+	}
+	return path
+}
+
+// moduleOf finds the module that contains dir: its root and its path.
+func moduleOf(dir string) (root, path string) {
+	for d := dir; ; {
+		if data, err := os.ReadFile(filepath.Join(d, "go.mod")); err == nil {
+			for _, line := range strings.Split(string(data), "\n") {
+				if f := strings.Fields(line); len(f) >= 2 && f[0] == "module" {
+					return d, strings.Trim(f[1], `"`)
+				}
+			}
+			return d, ""
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			return "", ""
+		}
+		d = parent
+	}
 }
 
 // Warm loads the imports of a file in the background, so that the first
