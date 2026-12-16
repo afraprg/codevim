@@ -12,7 +12,7 @@ Terminals deliver keys as byte sequences, and many combinations are lost on the
 way:
 
 * **Cmd (⌘) on macOS** is almost always captured by the terminal app (Cmd+C,
-  Cmd+S, Cmd+W…). codevim binds the GoLand Cmd shortcuts *and* the same
+  Cmd+S, Cmd+W…). codevim binds the JetBrains Cmd shortcuts *and* the same
   shortcut with Ctrl, so Ctrl+S, Ctrl+Z… work in every macOS terminal. Cmd
   shortcuts only arrive in terminals that forward Super/Cmd through the kitty
   keyboard protocol and are configured not to consume them.
@@ -56,7 +56,7 @@ and the command it runs (Esc twice quits).
 
 "Fallbacks" work in every terminal. On macOS every `Cmd+X` binding also has a
 `Ctrl+X` twin unless that combination is already taken by another macOS
-GoLand shortcut.
+JetBrains shortcut.
 
 ### Files and tabs
 
@@ -183,7 +183,7 @@ with no name at the caret renames the file instead.
 
 Safe Delete deletes the declaration of the function, method, type,
 field, interface method, variable, constant or parameter at the caret,
-as GoLand's Alt+Delete does (which is why Alt+Delete no longer deletes
+as Alt+Delete does in JetBrains IDEs (which is why Alt+Delete no longer deletes
 the next word on Linux; Ctrl+Delete still does). When nothing uses it,
 it asks once and deletes it with its comment; a type goes with its
 methods, a parameter with its argument at every call, and imports that
@@ -299,7 +299,7 @@ can also be clicked.
 
 ### Context menus (right click)
 
-Right-click opens a GoLand-style menu; Shift+F10 or Ctrl+K C opens the same
+Right-click opens a JetBrains-style menu; Shift+F10 or Ctrl+K C opens the same
 menu from the keyboard. Click an item, or hold the right button, drag onto an
 item and release. In the menu: ↑ ↓ to move, Enter to run, the first letter of
 an item to jump to it (runs it when only one item starts with that letter),
@@ -316,7 +316,7 @@ Esc to close.
 * **Editor text**: Cut, Copy, Paste, Select All, Toggle Line Comment, Duplicate,
   Find in File…, Find in Project…, Go to Line…, Split Right / Down, the file
   path actions, Rename File…. Right-clicking outside the selection moves the
-  caret there first, as in GoLand; inside it the selection is kept.
+  caret there first, as in JetBrains IDEs; inside it the selection is kept.
 
 ### Undo file operations (explorer)
 
@@ -359,7 +359,7 @@ Select several items with **Shift+click** (range), **Ctrl/Alt/Cmd+click**
 
 With the explorer focused, Ctrl+C / Ctrl+X / Ctrl+V (also Ctrl+Insert,
 Shift+Delete, Shift+Insert; Cmd+C/X/V where the terminal forwards Cmd) work on
-files instead of text, as in GoLand. The same items are in the explorer's
+files instead of text, as in JetBrains IDEs. The same items are in the explorer's
 right-click menu.
 
 * **Copy** then **Paste** duplicates into the target folder; the copy stays on
