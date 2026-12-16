@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"codevim/internal/search"
 	"fmt"
@@ -482,19 +483,35 @@ func (a *App) refreshGit() {
 	if !a.cfg.Appearance.GitStatus {
 		return
 	}
+	if a.gitLoading {
+		a.gitAgain = true
+		return
+	}
+	a.gitLoading = true
 	root := a.root
 	a.goSafe(func(ctx context.Context) {
-		st, err := workspace.LoadGitStatus(ctx, root)
-		if err != nil {
-			return
-		}
-		a.post(func() { a.git = st })
+		var st *workspace.GitStatus
+		err := errors.New("git status failed")
+		defer a.post(func() { // also when LoadGitStatus panics
+			a.gitLoading = false
+			if err == nil {
+				a.git = st
+			}
+			if a.gitAgain {
+				a.gitAgain = false
+				a.refreshGit()
+			}
+		})
+		st, err = workspace.LoadGitStatus(ctx, root)
 	})
 }
 
 // loadFiles builds the project file list in the background; then is called
 // on the UI goroutine when it is ready, after a listing that is running.
 func (a *App) loadFiles(then func()) {
+	if a.filesStale && !a.filesLoading {
+		a.listFiles()
+	}
 	if a.filesLoaded && !a.filesLoading {
 		if then != nil {
 			then()
@@ -526,6 +543,7 @@ func (a *App) listFiles() {
 		return
 	}
 	a.filesLoading = true
+	a.filesStale = false
 	root, ign, exclude := a.root, a.ign, a.cfg.Search.Exclude
 	a.goSafe(func(ctx context.Context) {
 		files, err := search.ListFiles(ctx, root, ign, exclude)

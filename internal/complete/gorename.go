@@ -208,7 +208,7 @@ type checkErr struct{ at, msg string }
 // come from the engine's cache.
 func (e *GoEngine) checkDirs(ctx context.Context, dirs []string, overlay map[string]string, root string) ([]checkErr, []*checked) {
 	shared := e.imp
-	tmp := &goImporter{ctxt: shared.ctxt, fset: shared.fset, std: shared.std, found: shared.found,
+	tmp := &goImporter{ctxt: shared.ctxt, fset: shared.fset, std: shared.std, found: shared.found, lists: shared.lists, stamps: shared.stamps,
 		pkgs: map[string]*imported{}, fail: map[string]time.Time{}, busy: map[string]bool{}, overlay: overlay}
 	for dir, p := range shared.pkgs {
 		if r, err := filepath.Rel(root, dir); root == "" || err != nil || strings.HasPrefix(r, "..") {

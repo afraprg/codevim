@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"codevim/internal/workspace"
+
+	"github.com/gdamore/tcell/v2"
 )
 
 // waitFor polls cond on the event loop until it holds; the disk watch looks
@@ -134,5 +136,29 @@ func TestOpenFileChangedOutsideReloads(t *testing.T) {
 	time.Sleep(2500 * time.Millisecond) // two checks
 	if got := h.docText(); got != "mine two\n" {
 		t.Fatalf("unsaved text replaced: %q", got)
+	}
+}
+
+// Coming back to CodeVim does not list the whole project again at once: the
+// list is marked stale, and its next use lists again.
+func TestFocusListsAgainOnNextUse(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "main.go"), "package main\n")
+	h := newHarness(t, root)
+	h.do(func(a *App) { a.loadFiles(nil) })
+	h.waitFor("the first listing", func(a *App) bool { return a.filesLoaded && !a.filesLoading })
+
+	writeFile(t, filepath.Join(root, "deep", "er", "new.go"), "package er\n")
+	h.do(func(a *App) {
+		a.handleEvent(tcell.NewEventFocus(true))
+		if a.filesLoading || !a.filesStale {
+			t.Errorf("after focus: loading %v, stale %v; want a stale list and no listing", a.filesLoading, a.filesStale)
+		}
+	})
+	var got []string
+	h.do(func(a *App) { a.loadFiles(func() { got = a.files }) })
+	h.waitFor("the listing after focus", func(a *App) bool { return got != nil })
+	if !slices.Contains(got, "deep/er/new.go") {
+		t.Fatalf("files after focus = %v", got)
 	}
 }

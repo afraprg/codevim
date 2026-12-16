@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"runtime/pprof"
 
 	"codevim/internal/app"
 	"codevim/internal/config"
@@ -16,6 +17,7 @@ func main() {
 }
 
 func run(argv []string) int {
+	defer profile()()
 	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "codevim:", err)
@@ -55,4 +57,30 @@ func run(argv []string) int {
 		return 3
 	}
 	return 0
+}
+
+// profile writes Go profiles when the environment asks for them:
+// CODEVIM_CPUPROFILE for the CPU while CodeVim runs, CODEVIM_MEMPROFILE for
+// the heap when it exits. They are for developers (go tool pprof).
+func profile() (stop func()) {
+	var stops []func()
+	if path := os.Getenv("CODEVIM_CPUPROFILE"); path != "" {
+		if f, err := os.Create(path); err == nil && pprof.StartCPUProfile(f) == nil {
+			stops = append(stops, func() { pprof.StopCPUProfile(); f.Close() })
+		}
+	}
+	if path := os.Getenv("CODEVIM_MEMPROFILE"); path != "" {
+		stops = append(stops, func() {
+			if f, err := os.Create(path); err == nil {
+				runtime.GC()
+				_ = pprof.WriteHeapProfile(f)
+				f.Close()
+			}
+		})
+	}
+	return func() {
+		for _, s := range stops {
+			s()
+		}
+	}
 }

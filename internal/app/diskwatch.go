@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"codevim/internal/workspace"
@@ -20,7 +21,7 @@ const diskWatchEvery = time.Second
 // every system and needs no handle per folder (macOS's kqueue needs one per
 // file to watch).
 type diskWatch struct {
-	busy bool // the folders are being read
+	busy atomic.Bool // the folders are being read
 }
 
 // startDiskWatch checks the disk every diskWatchEvery until the app quits.
@@ -33,7 +34,7 @@ func (a *App) startDiskWatch() {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				a.post(a.checkDisk)
+				a.postQuiet(a.checkDisk)
 			}
 		}
 	})
@@ -42,39 +43,35 @@ func (a *App) startDiskWatch() {
 // checkDisk looks for outside changes. The folders the explorer has read are
 // read again in the background, and the tree, the file list and git status
 // are refreshed when one of them gained, lost or renamed an entry. Open files
-// are checked here: there are few.
+// are checked here: there are few. A check that finds nothing draws nothing
+// and posts nothing back.
 func (a *App) checkDisk() {
-	a.checkOpenFiles()
-	if a.watch.busy || a.tree == nil {
+	if a.checkOpenFiles() {
+		a.dirty = true
+	}
+	if a.tree == nil || !a.watch.busy.CompareAndSwap(false, true) {
 		return
 	}
 	dirs := a.tree.LoadedDirs()
-	a.watch.busy = true
 	a.goSafe(func(ctx context.Context) {
-		changed := false
+		defer a.watch.busy.Store(false)
 		for dir, sig := range dirs {
 			if ctx.Err() != nil {
-				break
+				return
 			}
 			if workspace.ReadDirSignature(dir) != sig {
-				changed = true
-				break
+				a.post(func() { a.afterFileSystemChange(true) })
+				return
 			}
 		}
-		a.post(func() {
-			a.watch.busy = false
-			if changed {
-				a.afterFileSystemChange(true)
-			}
-		})
 	})
 }
 
 // checkOpenFiles marks open files deleted on disk, unmarks them when they
 // come back, and reloads files without unsaved changes that another program
 // changed. Files with unsaved changes are left alone here; switching to them
-// or back to CodeVim asks what to do.
-func (a *App) checkOpenFiles() {
+// or back to CodeVim asks what to do. It reports whether anything changed.
+func (a *App) checkOpenFiles() (changed bool) {
 	var gone []*docState
 	for _, ds := range a.docs {
 		p := ds.doc.Path
@@ -89,16 +86,21 @@ func (a *App) checkOpenFiles() {
 				gone = append(gone, ds)
 			}
 		case err == nil:
-			ds.deleted = false
+			if ds.deleted {
+				ds.deleted = false
+				changed = true
+			}
 			if !ds.doc.Dirty() && ds.doc.ChangedOnDisk() {
 				if err := ds.doc.Reload(); err == nil {
 					a.infof("Reloaded %s (changed on disk)", ds.doc.DisplayName())
+					changed = true
 				}
 			}
 		}
 	}
 	switch len(gone) {
 	case 0:
+		return changed
 	case 1:
 		a.setStatus(statusWarn, a.relPath(gone[0].doc.Path)+" was deleted on disk. Its tab keeps the text; "+
 			a.keyHint("file.save")+" saves it again.")
@@ -106,4 +108,5 @@ func (a *App) checkOpenFiles() {
 		a.setStatus(statusWarn, itoa(len(gone))+" open files were deleted on disk. Their tabs keep the text; "+
 			a.keyHint("file.save")+" saves one again.")
 	}
+	return true
 }

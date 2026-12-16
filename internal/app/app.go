@@ -70,8 +70,9 @@ const (
 )
 
 type funcEvent struct {
-	t  time.Time
-	fn func()
+	t     time.Time
+	fn    func()
+	quiet bool // fn sets a.dirty itself when it changes what is shown
 }
 
 func (e *funcEvent) When() time.Time { return e.t }
@@ -128,6 +129,9 @@ type App struct {
 	filesLoaded  bool
 	filesLoading bool
 	filesAgain   bool // list again when the running listing ends
+	filesStale   bool // other programs may have changed the project: list again on next use
+	gitLoading   bool
+	gitAgain     bool // read the git status again when the running read ends
 	filesWaiters []func()
 	// onFilesListed runs after every listing; an open file picker uses it
 	// to show files that appeared since it opened.
@@ -241,7 +245,7 @@ func New(o Options) (*App, error) {
 	if err := s.Init(); err != nil {
 		return nil, err
 	}
-	a.screen = s
+	a.screen = newFrameScreen(s)
 	s.EnablePaste()
 	s.EnableFocus()
 	if a.cfg.Editor.MouseEnabled {
@@ -343,13 +347,20 @@ func (a *App) setTheme(th *theme.Theme) {
 }
 
 // post schedules fn on the event loop. Safe from any goroutine.
-func (a *App) post(fn func()) {
+func (a *App) post(fn func()) { a.postEvent(&funcEvent{t: time.Now(), fn: fn}) }
+
+// postQuiet is post for work that usually changes nothing on screen, such as
+// the disk check: the screen is drawn again only if fn sets a.dirty.
+func (a *App) postQuiet(fn func()) {
+	a.postEvent(&funcEvent{t: time.Now(), fn: fn, quiet: true})
+}
+
+func (a *App) postEvent(ev *funcEvent) {
 	select {
 	case <-a.done:
 		return
 	default:
 	}
-	ev := &funcEvent{t: time.Now(), fn: fn}
 	if err := a.screen.PostEvent(ev); err == nil {
 		return
 	}
@@ -432,7 +443,9 @@ func (a *App) Run() (err error) {
 			break
 		}
 		a.handleEvent(ev)
-		a.dirty = true
+		if fe, ok := ev.(*funcEvent); !ok || !fe.quiet {
+			a.dirty = true
+		}
 	}
 	a.shutdown()
 	return nil
@@ -458,12 +471,14 @@ func (a *App) handleEvent(ev tcell.Event) {
 		}
 	case *tcell.EventFocus:
 		if e.Focused {
-			// Look at once rather than at the next tick, and list the
-			// whole project again: folders the explorer has not read
-			// may have changed too.
+			// Look at once rather than at the next tick. Folders the
+			// explorer has not read may have changed too: the project
+			// is listed again when something next needs the list, not
+			// on every switch of windows (12,000 files take a fifth
+			// of a second).
 			a.checkDisk()
 			a.checkExternalChanges()
-			a.refreshFiles()
+			a.filesStale = a.filesLoaded || a.filesLoading
 			a.refreshGit()
 		}
 	}

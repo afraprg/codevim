@@ -9,14 +9,34 @@ import (
 // Debounce is the delay between the last edit and the background re-lex.
 const Debounce = 40 * time.Millisecond
 
+// DebounceFor is Debounce after an edit to a document of size bytes. Above
+// FullLexBytes the pass is incremental, but in a large file it can still
+// take tens of milliseconds per edit, so it waits longer, up to 300 ms: the
+// edited lines are coloured at once by Edit meanwhile.
+func DebounceFor(size int) time.Duration {
+	if size <= FullLexBytes {
+		return Debounce
+	}
+	d := Debounce + time.Duration(size)*time.Millisecond/(10<<10)
+	return min(d, 300*time.Millisecond)
+}
+
 // IdleDelay is the pause after which an incrementally highlighted document
 // is re-lexed completely, correcting the rare cases the incremental pass
 // cannot see (e.g. typing "*/" that closes a comment opened lines above).
 const IdleDelay = 600 * time.Millisecond
 
+// IdleDelayFor is IdleDelay for a document of size bytes: a complete lex of
+// a large document costs about a second of CPU per megabyte, so it waits
+// longer, up to 15 s, for the user to stop typing.
+func IdleDelayFor(size int) time.Duration {
+	d := IdleDelay + time.Duration(size)*time.Second/(256<<10)
+	return min(d, 15*time.Second)
+}
+
 // FullLexBytes is the size up to which documents are always re-lexed
 // completely (a few tens of milliseconds with the slowest lexers).
-const FullLexBytes = 32 << 10
+const FullLexBytes = 8 << 10
 
 // MaxBytes is the default size above which highlighting is disabled.
 const MaxBytes = 4 << 20

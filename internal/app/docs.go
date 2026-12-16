@@ -73,7 +73,7 @@ func (a *App) newDocState(d *editor.Document) *docState {
 			ds.hl.Edit(c.Start.Line, c.LinesRemoved(), c.LinesAdded(), d.Line)
 			ds.hlDirty = true
 			ds.lastEdit = time.Now()
-			a.scheduleHighlight()
+			a.scheduleHighlightAfter(syntax.DebounceFor(d.Buffer().Size()))
 		}
 	})
 	a.docs = append(a.docs, ds)
@@ -94,12 +94,16 @@ func (a *App) setLanguage(ds *docState, lang *syntax.Language) {
 	ds.hlDirty = true
 }
 
-func (a *App) scheduleHighlight() {
+func (a *App) scheduleHighlight() { a.scheduleHighlightAfter(syntax.Debounce) }
+
+// scheduleHighlightAfter runs flushHighlights after delay, unless a run is
+// already scheduled.
+func (a *App) scheduleHighlightAfter(delay time.Duration) {
 	if a.hlTimerPending {
 		return
 	}
 	a.hlTimerPending = true
-	time.AfterFunc(syntax.Debounce, func() {
+	time.AfterFunc(delay, func() {
 		a.post(a.flushHighlights)
 	})
 }
@@ -154,7 +158,7 @@ func (a *App) idleHighlight() {
 		if ds.hl.Exact() || !ds.hl.HasCache() || !ds.hl.Enabled(ds.doc.Buffer().Size()) {
 			continue
 		}
-		if time.Since(ds.lastEdit) < syntax.IdleDelay || ds.hlDirty {
+		if idle := syntax.IdleDelayFor(ds.doc.Buffer().Size()); time.Since(ds.lastEdit) < idle || ds.hlDirty {
 			again = true
 			continue
 		}

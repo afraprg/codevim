@@ -44,8 +44,8 @@ func (a *App) refactorerFor(ds *docState, what string) refactorer {
 		a.infof("%s", textref.Unsupported(what, name))
 		return nil
 	}
-	var files []string
-	if a.filesLoaded {
+	var files []string // nil: the engine walks the project itself
+	if a.filesLoaded && !a.filesStale {
 		files = a.files
 	} else {
 		a.loadFiles(nil)

@@ -34,6 +34,7 @@ type GoEngine struct {
 	mu      sync.Mutex
 	imp     *goImporter
 	onError func(error) // while set, receives the type checker's errors
+	sib     siblings
 }
 
 // NewGoEngine returns an engine with nothing loaded yet.
@@ -158,18 +159,119 @@ const parseMode = parser.AllErrors | parser.SkipObjectResolution
 // whose text is src: the file and the other files of its directory in the
 // same package (test files too when tests is true). overlay holds unsaved
 // text by path.
+//
+// The other files are only needed for their declarations: they come from
+// e.sib, parsed without function bodies and kept between requests.
 func (e *GoEngine) check(ctx context.Context, path, src string, overlay map[string]string, tests bool) *checked {
-	fset := token.NewFileSet()
+	fset := e.sib.fileSet()
 	cur, _ := parser.ParseFile(fset, path, src, parseMode)
 	if cur == nil || cur.Name == nil || ctx.Err() != nil {
 		return nil
 	}
 	files := []*ast.File{cur}
-	files = append(files, e.parseDir(fset, filepath.Dir(path), cur.Name.Name, path, overlay, tests)...)
+	files = append(files, e.sib.files(e.imp.ctxt, filepath.Dir(path), cur.Name.Name, path, overlay, tests)...)
 	if ctx.Err() != nil {
 		return nil
 	}
 	return e.checkFiles(ctx, fset, files, cur)
+}
+
+// siblings keeps the files of the packages being edited between requests,
+// parsed without function bodies: a request type-checks the file it is about
+// in full and needs only the declarations of the others. Parsing every file
+// of a package on each keystroke, and type-checking all their bodies, cost
+// most of the CPU of typing in a large package. A file is read again when
+// its size or modification time changes; unsaved text is parsed each time.
+type siblings struct {
+	fset   *token.FileSet
+	parsed map[string]*sibFile // by path
+}
+
+type sibFile struct {
+	size  int64
+	mod   time.Time
+	match bool      // the file is in the build (tags, GOOS)
+	read  bool      // f was parsed
+	f     *ast.File // without bodies; nil when it does not parse
+}
+
+// fileSet returns the set the cached files are in. Every request adds the
+// edited file to it, so it is replaced, with the cache, once it has grown.
+func (s *siblings) fileSet() *token.FileSet {
+	if s.fset == nil || s.fset.Base() > 64<<20 {
+		s.fset = token.NewFileSet()
+		s.parsed = map[string]*sibFile{}
+	}
+	return s.fset
+}
+
+// files returns the Go files of dir in package name, except skip, within the
+// limits on a package's size, like GoEngine.parseDir but without function
+// bodies and from the cache.
+func (s *siblings) files(ctxt build.Context, dir, name, skip string, overlay map[string]string, tests bool) []*ast.File {
+	entries, _ := os.ReadDir(dir)
+	var files []*ast.File
+	var total int
+	for _, de := range entries {
+		fn := de.Name()
+		p := filepath.Join(dir, fn)
+		if de.IsDir() || !strings.HasSuffix(fn, ".go") || p == skip ||
+			(!tests && strings.HasSuffix(fn, "_test.go")) || len(files) >= maxPackageFiles {
+			continue
+		}
+		var f *ast.File
+		if text, ok := overlay[p]; ok {
+			if ok, err := ctxt.MatchFile(dir, fn); err != nil || !ok {
+				continue
+			}
+			if total += len(text); total > maxPackageBytes {
+				break
+			}
+			f, _ = parser.ParseFile(s.fset, p, text, parseMode)
+			stripBodies(f)
+		} else {
+			fi, err := de.Info()
+			if err != nil {
+				continue
+			}
+			c := s.parsed[p]
+			if c == nil || c.size != fi.Size() || !c.mod.Equal(fi.ModTime()) {
+				c = &sibFile{size: fi.Size(), mod: fi.ModTime()}
+				ok, err := ctxt.MatchFile(dir, fn)
+				c.match = err == nil && ok
+				s.parsed[p] = c
+			}
+			if !c.match {
+				continue
+			}
+			if total += int(fi.Size()); total > maxPackageBytes {
+				break
+			}
+			if !c.read {
+				c.f, _ = parser.ParseFile(s.fset, p, nil, parseMode)
+				stripBodies(c.f)
+				c.read = true
+			}
+			f = c.f
+		}
+		if f != nil && f.Name != nil && (name == "" || f.Name.Name == name) {
+			files = append(files, f)
+		}
+	}
+	return files
+}
+
+// stripBodies drops the bodies of f's functions: the type checker then only
+// reads their signatures.
+func stripBodies(f *ast.File) {
+	if f == nil {
+		return
+	}
+	for _, d := range f.Decls {
+		if fd, ok := d.(*ast.FuncDecl); ok {
+			fd.Body = nil
+		}
+	}
 }
 
 // parseDir parses the Go files of dir in package name, except skip, within
@@ -530,6 +632,18 @@ type goImporter struct {
 	busy  map[string]bool
 	files int // files parsed into fset; the set is replaced when it grows large
 
+	// lists holds, by main package directory, where "go list -deps" found
+	// its dependencies. One go list per package replaces one per import:
+	// go/build runs the go command for every package outside GOROOT, and
+	// each run loads the module graph (about 5 s of CPU to open a file of
+	// this project, 0.3 s with the list).
+	lists map[string]*depList
+
+	// stamps caches stampOf by directory for a second: a request imports
+	// the same packages again and again, and checking every file of each
+	// on every keystroke was most of the system calls of typing.
+	stamps map[string]stampAt
+
 	// overlay is text to use instead of files', by path. Only a temporary
 	// importer has one, so that its packages are never kept.
 	overlay map[string]string
@@ -540,8 +654,18 @@ type imported struct {
 	stamp string
 }
 
+type stampAt struct {
+	stamp string
+	at    time.Time
+}
+
+type depList struct {
+	stamp string            // go.mod and go.work when listed: a change lists again
+	dirs  map[string]string // import path → directory
+}
+
 func newGoImporter() *goImporter {
-	im := &goImporter{ctxt: build.Default}
+	im := &goImporter{ctxt: build.Default, lists: map[string]*depList{}, stamps: map[string]stampAt{}}
 	im.ctxt.GOROOT = goroot()
 	im.reset()
 	return im
@@ -587,8 +711,8 @@ func (im *goImporter) ImportFrom(path, dir string, _ types.ImportMode) (*types.P
 		return nil, err
 	}
 	stamp := ""
-	if !bp.Goroot {
-		stamp = stampOf(bp)
+	if !bp.Goroot && !inModCache(bp.Dir) {
+		stamp = im.stamp(bp)
 	}
 	if e, ok := im.pkgs[bp.Dir]; ok && e.stamp == stamp {
 		return e.pkg, nil
@@ -635,6 +759,13 @@ func (im *goImporter) locate(path, dir string) (*build.Package, error) {
 	if t, ok := im.fail[key]; ok && time.Since(t) < time.Minute {
 		return nil, fmt.Errorf("cannot find %s", path)
 	}
+	if d, ok := im.listed(path); ok {
+		if bp, err := im.ctxt.ImportDir(d, 0); err == nil && bp.Dir != "" {
+			bp.ImportPath = path
+			im.found[key] = bp
+			return bp, nil
+		}
+	}
 	bp, err := im.ctxt.Import(path, dir, 0)
 	if bp == nil || bp.Dir == "" {
 		im.fail[key] = time.Now()
@@ -649,6 +780,94 @@ func (im *goImporter) locate(path, dir string) (*build.Package, error) {
 		im.found[key] = bp
 	}
 	return bp, nil
+}
+
+// listed returns the directory of a dependency of the request's package, as
+// the go command resolves it, from one "go list -deps" per package; false
+// for paths not in that list (new imports, standard packages), which are
+// located one at a time.
+func (im *goImporter) listed(path string) (string, bool) {
+	main := im.ctxt.Dir
+	if main == "" || im.lists == nil {
+		return "", false
+	}
+	stamp := moduleStamp(main)
+	l := im.lists[main]
+	if l == nil || l.stamp != stamp {
+		l = &depList{stamp: stamp, dirs: goListDeps(im.ctx, main)}
+		im.lists[main] = l
+	}
+	d, ok := l.dirs[path]
+	return d, ok
+}
+
+// goListDeps maps the import paths of the package in dir and of all its
+// dependencies outside the standard library (found in GOROOT without the go
+// command) to their directories. It returns an empty map when the go command
+// is missing or fails.
+func goListDeps(ctx context.Context, dir string) map[string]string {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "go", "list", "-e", "-deps", "-f", "{{if not .Standard}}{{.ImportPath}}\t{{.Dir}}{{end}}", ".")
+	cmd.Dir = dir
+	out, _ := cmd.Output()
+	dirs := map[string]string{}
+	for _, line := range strings.Split(string(out), "\n") {
+		if path, d, ok := strings.Cut(line, "\t"); ok && d != "" {
+			dirs[path] = d
+		}
+	}
+	return dirs
+}
+
+// moduleStamp identifies the state of the go.mod and go.work files that
+// decide how imports in dir resolve.
+func moduleStamp(dir string) string {
+	var b strings.Builder
+	for d := dir; ; {
+		for _, name := range []string{"go.mod", "go.work"} {
+			if fi, err := os.Stat(filepath.Join(d, name)); err == nil {
+				fmt.Fprintf(&b, "%s %d %d;", filepath.Join(d, name), fi.Size(), fi.ModTime().UnixNano())
+			}
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			return b.String()
+		}
+		d = parent
+	}
+}
+
+// stamp is stampOf, computed at most once a second per directory.
+func (im *goImporter) stamp(bp *build.Package) string {
+	if im.stamps == nil {
+		return stampOf(bp)
+	}
+	if c, ok := im.stamps[bp.Dir]; ok && time.Since(c.at) < time.Second {
+		return c.stamp
+	}
+	st := stampOf(bp)
+	im.stamps[bp.Dir] = stampAt{stamp: st, at: time.Now()}
+	return st
+}
+
+// modCache is the Go module cache, whose directories never change once
+// written: their packages need no stamp.
+var modCache = func() string {
+	if d := os.Getenv("GOMODCACHE"); d != "" {
+		return filepath.Clean(d)
+	}
+	if gp := filepath.SplitList(build.Default.GOPATH); len(gp) > 0 && gp[0] != "" {
+		return filepath.Join(gp[0], "pkg", "mod")
+	}
+	return ""
+}()
+
+func inModCache(dir string) bool {
+	return modCache != "" && strings.HasPrefix(dir, modCache+string(filepath.Separator))
 }
 
 // stampOf identifies the state of a package's files.

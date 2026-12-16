@@ -3,6 +3,7 @@ package complete
 import (
 	"context"
 	"fmt"
+	"go/build"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -845,5 +846,67 @@ func main() {
 		if err == nil || !strings.Contains(err.Error(), c.err) {
 			t.Errorf("%s: %v, want %q", c.what, err, c.err)
 		}
+	}
+}
+
+// The other files of the package are kept between requests, without their
+// bodies: a change on disk or unsaved text must still be seen.
+func TestGoEngineSeesSiblingChanges(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("needs the go command")
+	}
+	dir := t.TempDir()
+	write := func(name, src string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.com/m\n\ngo 1.22\n")
+	write("a.go", "package m\n\nfunc Alpha() int {\n\treturn 1\n}\n")
+	main := "package m\n\nfunc run() {\n\tx := \n}\n"
+	e := NewGoEngine()
+	ask := func(overlay map[string]string) map[string]bool {
+		got := map[string]bool{}
+		r := e.Complete(context.Background(), GoRequest{Filename: filepath.Join(dir, "main.go"), Src: main,
+			Offset: strings.Index(main, "x := ") + len("x := "), Overlay: overlay})
+		for _, it := range r.Items {
+			got[it.Label] = true
+		}
+		return got
+	}
+	if got := ask(nil); !got["Alpha"] {
+		t.Fatalf("Alpha missing: %v", got)
+	}
+	write("a.go", "package m\n\nfunc Alpha() int {\n\treturn 1\n}\n\nfunc Beta(s string) {}\n")
+	if got := ask(nil); !got["Alpha"] || !got["Beta"] {
+		t.Fatalf("after a.go changed on disk: %v", got)
+	}
+	if got := ask(map[string]string{filepath.Join(dir, "a.go"): "package m\n\nfunc Gamma() {}\n"}); !got["Gamma"] || got["Beta"] {
+		t.Fatalf("with unsaved a.go: %v", got)
+	}
+	write("b.go", "//go:build never\n\npackage m\n\nfunc Hidden() {}\n")
+	if got := ask(nil); got["Hidden"] || !got["Beta"] {
+		t.Fatalf("a file out of the build was used: %v", got)
+	}
+}
+
+// Files past the limit on a package's size are neither parsed nor kept.
+func TestGoEngineSiblingLimit(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, src string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a.go", "package m\n\nfunc Alpha() {}\n")
+	write("b.go", "package m\n\nfunc Beta() {}\n"+strings.Repeat("// padding\n", maxPackageBytes/11+1))
+	var s siblings
+	s.fileSet()
+	files := s.files(build.Default, dir, "m", filepath.Join(dir, "main.go"), nil, false)
+	if len(files) != 1 {
+		t.Fatalf("got %d files, want only a.go", len(files))
+	}
+	if c := s.parsed[filepath.Join(dir, "b.go")]; c != nil && c.read {
+		t.Fatal("b.go, past the limit, was parsed")
 	}
 }

@@ -224,3 +224,34 @@ func BenchmarkFuzzyRank(b *testing.B) {
 		Rank("pkgsubfile12", c, 200, nil)
 	}
 }
+
+// The prefilter must never rule out a file the regexp matches.
+func TestPrefilterAgreesWithRegexp(t *testing.T) {
+	texts := []string{
+		"", "plain text", "ListenAndServe(addr)", "LISTENANDSERVE", "listen and serve",
+		"Kelvin", "kelvin", "KELVIN", "claſſ", "class", "CLASS",
+		"café CAFÉ", "über", "ÜBER", "x\x00y",
+	}
+	patterns := []string{"listenandserve", "ListenAndServe", "kelvin", "Kelvin", "class", "CLASS",
+		"café", "über", "e", "", "a.b"}
+	for _, text := range texts {
+		for _, p := range patterns {
+			for _, cs := range []bool{false, true} {
+				for _, rx := range []bool{false, true} {
+					q := Query{Pattern: p, CaseSensitive: cs, Regex: rx}
+					re, err := q.Compile()
+					if err != nil {
+						t.Fatal(err)
+					}
+					if newPrefilter(q).skip([]byte(text)) && re.MatchString(text) {
+						t.Errorf("%+v skipped %q, which matches", q, text)
+					}
+				}
+			}
+		}
+	}
+	// It does rule out files without the text.
+	if !newPrefilter(Query{Pattern: "Serve"}).skip([]byte("nothing here")) {
+		t.Error("the prefilter kept a file without the text")
+	}
+}

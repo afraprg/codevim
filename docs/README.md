@@ -79,6 +79,10 @@ Change the script in `recordDemo` / `recordHero` to change what they show.
 `CODEVIM_UI_GALLERY=<dir> go test ./internal/app -run TestUIGallery` renders
 every major screen in every theme into one page, for reviewing visual changes.
 
+To profile CodeVim, set `CODEVIM_CPUPROFILE=<file>` (CPU while it runs) or
+`CODEVIM_MEMPROFILE=<file>` (the heap when it exits) and read the file with
+`go tool pprof`.
+
 ## More
 
 * [design.md](design.md): architecture, trade-offs and the acceptance criteria

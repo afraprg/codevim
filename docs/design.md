@@ -110,7 +110,7 @@ large files. The strategy:
    in isolation (cheap; a line inside a block comment or multi-line string
    keeps that color).
 3. After a 40 ms debounce a background job re-lexes a snapshot. Documents up to
-   32 KiB are re-lexed completely. Larger documents are re-lexed
+   8 KiB are re-lexed completely. Larger documents are re-lexed
    **incrementally** (`syntax.Retokenize`): lexing restarts at the nearest line
    above the edit that looks like a top-level declaration in column 0 and does
    not follow a string or comment; the unchanged lines between that point and
@@ -119,13 +119,19 @@ large files. The strategy:
    the edit where the output agrees with the cache again. Because lexers look
    ahead across line breaks (`name(?=\s*\()`), the nearest non-blank line
    above the edit is always re-lexed. A typical edit re-lexes 5–20 lines
-   (0.5 ms instead of 220 ms for the 10k-line file).
+   (0.5 ms instead of 220 ms for the 10k-line file). Inside a very long
+   function the pass covers the whole function, so in large documents the
+   debounce grows by 1 ms per 10 KiB, up to 300 ms: the edited lines are
+   coloured at once by step 2 meanwhile.
 4. Incremental results are exact for ordinary typing (verified by randomized
    tests against a complete lex in Go, Python and JavaScript), but an edit can
    change how *earlier* lines lex — typing `*/` that closes a comment opened
    above, or a quote that terminates a string Chroma had treated as
-   unterminated. So once the user pauses for 600 ms, documents that were
-   updated incrementally are re-lexed completely in the background.
+   unterminated. So once the user pauses, documents that were updated
+   incrementally are re-lexed completely in the background. The pause is
+   600 ms plus 1 s per 256 KiB, up to 15 s: a complete lex costs about a
+   second of CPU per megabyte (Chroma's regexp engine allocates on every
+   attempt), and in a big file it would otherwise run on every pause.
 5. Jobs run on at most two goroutines, are cancelled by newer edits (the
    context is checked while iterating tokens), and results are dropped if the
    document changed meanwhile. A lexer panic disables highlighting for that
@@ -133,7 +139,13 @@ large files. The strategy:
    are shown without highlighting.
 
 Rendering only touches visible lines, so per-frame cost is proportional to the
-window size, not the file size.
+window size, not the file size. The UI draws on `frameScreen` (`app/frame.go`),
+which keeps the frame being drawn and the one tcell was last given and hands
+tcell only the cells that differ. Every frame starts by filling the screen
+with spaces, and tcell (v2.13) marks a cell for output whenever its content
+changes, even when the frame ends with the content it had; without the
+buffer every visible character was written to the terminal again on every
+keystroke, scroll step and background update (about 15 KB a frame).
 
 ## Event loop and concurrency
 
@@ -144,7 +156,9 @@ state; it posts a closure event (`app.post(func())`) that runs on the loop.
 Each job has a context; replacing or closing its owner cancels it. Redraws are
 coalesced: the loop only draws when no other event is pending, so pastes and
 key repeats don't render every intermediate state. When idle the process blocks
-in `PollEvent`, waking once a second for the disk check below.
+in `PollEvent`, waking once a second for the disk check below. That check is
+posted with `postQuiet`, which does not ask for a redraw: it posts again, with
+a redraw, only when it found something.
 
 The terminal is restored on normal exit, on panics (recovered in `App.Run`,
 which calls `screen.Fini()` first, then writes modified buffers to
@@ -162,8 +176,11 @@ file). Open files are checked on the loop: a missing file marks its tab
 "(deleted)" and keeps the text (saving writes it again), and a file without
 unsaved changes that changed on disk is reloaded. Files with unsaved changes
 are only reconciled when the user switches to them or back to CodeVim, which
-asks. Switching back to CodeVim also checks at once and lists the whole
-project again, for folders the explorer has not read. End-to-end tests run the real binary in a
+asks. Switching back to CodeVim also checks at once and reads git status
+again (one read at a time; a switch during one asks for one more). Folders
+the explorer has not read may have changed too, so the file list is marked
+stale and listed again when something next uses it, not on every switch of
+windows. End-to-end tests run the real binary in a
 pseudo-terminal and check that the alternate screen is left in each case.
 
 ## Keyboard
@@ -190,9 +207,9 @@ every decoded key.
 
 * **Quick file search**: the project file list is built once in the background
   (respecting `.gitignore`, hidden-file and exclude settings) and listed again
-  in the background on any change seen on disk, when Search Files or project
-  search opens, and when CodeVim gets focus back; the old list serves until
-  the new one is ready. Matching is an fzf-style subsequence scorer:
+  in the background on any change seen on disk and when Search Files or
+  project search opens; after CodeVim gets focus back, its next use lists it
+  again. The old list serves until the new one is ready. Matching is an fzf-style subsequence scorer:
   bonuses for word/path boundaries, camelCase humps, consecutive runs and
   basename hits; recent files get a boost.
 * **In-file search**: literal or regex, case-sensitive/insensitive, whole word;
@@ -200,6 +217,11 @@ every decoded key.
 * **Project search**: uses `rg` when installed (`--null --line-number
   --column`), otherwise a bounded worker pool (`min(8, NumCPU)`) over the file
   list, skipping binary files (NUL in the first 8 KiB) and files over 8 MiB.
+  A plain-text query first rules out files without the text: `bytes.Contains`,
+  on an ASCII-lower-cased copy when case is ignored. Go's regexp is slow for
+  `(?i)` literals, and this made the default search of Go's source tree
+  about seven times cheaper. (`(?i)` also matches k with the Kelvin sign and
+  s with the long s, so files with those characters go to the regexp.)
   Results stream into the dialog; closing it or typing a new query cancels the
   previous search.
 
@@ -276,7 +298,14 @@ the popup. Candidates come from:
   edited, with the unsaved text of open files, on a background goroutine.
   Imports (standard library, module packages, dependencies located with
   `go list`) are checked once from source without function bodies and kept
-  until their files change. After `x.` it lists x's fields and methods,
+  until their files change. One `go list -deps` per main package's folder
+  locates every dependency at once (go/build would run `go list` for each
+  import; opening a file of this repository took 5 s of CPU), again when
+  go.mod or go.work changes. Whether a non-module-cache package's files
+  changed is checked at most once a second. The edited file is checked with
+  its function bodies; the other files of its package only for their
+  declarations, parsed without bodies and kept until their size or
+  modification time changes. After `x.` it lists x's fields and methods,
   promoted ones included; elsewhere, the names in scope at the caret (locals
   declared before it, parameters, package declarations, imports, builtins),
   each with its signature or type. The first request in a module takes a
@@ -574,5 +603,9 @@ binary):
 | Scrolling | Page-down through a 100k-line file, per frame < 2 ms | 1.1 ms (`BenchmarkScroll`) |
 | Project search | Native search of 5,000 files (~55 MB) < 1 s | 0.25 s (`BenchmarkProjectSearch`) |
 | File search | Fuzzy-rank 50,000 paths | 4.3 ms (`BenchmarkFuzzyRank`) |
-| Idle CPU | 0% when no input | 0.00 s CPU over 3 s idle (small and 10 MB files) |
+| Idle CPU | < 0.5% when no input (the disk check runs once a second) | 0.11% over 30 s, 15 wake-ups/s, nothing written to the terminal; 0.18% with Go's source tree (12,000 files) open |
+| Typing | Type Go at 12 characters/s into this repository's render.go, suggestions on | 29% of one core (77% before frameScreen, the sibling cache and the batched `go list`); 0.45 MB written to the terminal in 15 s (8.1 MB before) |
+| Go engine | Warm up for a file of this repository | 0.5 s, 0.16 s of `go list` CPU (2.6 s and 4.9 s with go/build's per-import `go list`) |
+| Big file | Type in a 2.6 MB generated Go file, then pause | 5.0 s of CPU for 27 characters and the pause (8.8 s before the size-scaled delays); footprint as before (≈120 MB) |
+| Project search | Case-insensitive search of Go's source tree (156 MB) | 1.35 s of CPU (3.1 s without the literal prefilter) |
 | Robustness | Terminal restored after quit, panic, SIGTERM; race-free | e2e PTY tests; `go test -race ./...` clean; no goroutine leaks across open/close cycles |

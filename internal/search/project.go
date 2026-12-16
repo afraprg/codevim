@@ -211,11 +211,12 @@ func SearchNative(ctx context.Context, root string, files []string, q Query, emi
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			pf := newPrefilter(q)
 			for rel := range jobs {
 				if ctx.Err() != nil {
 					continue
 				}
-				send(searchFile(ctx, root, rel, re, q.WholeWord))
+				send(searchFile(ctx, root, rel, re, q.WholeWord, pf))
 			}
 		}()
 	}
@@ -233,7 +234,72 @@ func SearchNative(ctx context.Context, root string, files []string, q Query, emi
 	return nil
 }
 
-func searchFile(ctx context.Context, root, rel string, re *regexp.Regexp, whole bool) []Hit {
+// prefilter rules out, cheaply, files that cannot match a plain-text query:
+// they must contain the text. Go's regexp finds a literal quickly when case
+// matters, but a case-insensitive one ((?i)) is matched rune by rune, which
+// made that search, the default, about seven times slower. Each worker of
+// SearchNative has its own: it keeps a buffer.
+type prefilter struct {
+	needle []byte // the text, ASCII lower-cased when fold is set; nil: no filter
+	fold   bool
+	exotic bool // needle has k or s, which also match U+212A and U+017F
+	buf    []byte
+}
+
+var asciiLower = func() (t [256]byte) {
+	for i := range t {
+		t[i] = byte(i)
+		if 'A' <= i && i <= 'Z' {
+			t[i] += 'a' - 'A'
+		}
+	}
+	return t
+}()
+
+func newPrefilter(q Query) *prefilter {
+	if q.Regex || q.Pattern == "" {
+		return &prefilter{}
+	}
+	if q.CaseSensitive {
+		return &prefilter{needle: []byte(q.Pattern)}
+	}
+	pf := &prefilter{fold: true}
+	for i := 0; i < len(q.Pattern); i++ {
+		c := q.Pattern[i]
+		if c >= utf8.RuneSelf {
+			return &prefilter{} // non-ASCII letters fold in other ways
+		}
+		c = asciiLower[c]
+		pf.exotic = pf.exotic || c == 'k' || c == 's'
+		pf.needle = append(pf.needle, c)
+	}
+	return pf
+}
+
+// skip reports whether data certainly has no match.
+func (pf *prefilter) skip(data []byte) bool {
+	if pf == nil || pf.needle == nil {
+		return false
+	}
+	if !pf.fold {
+		return !bytes.Contains(data, pf.needle)
+	}
+	// (?i) matches k with the Kelvin sign and s with the long s: such files
+	// are left to the regexp.
+	if pf.exotic && (bytes.Contains(data, []byte("\u212a")) || bytes.Contains(data, []byte("\u017f"))) {
+		return false
+	}
+	if cap(pf.buf) < len(data) {
+		pf.buf = make([]byte, len(data))
+	}
+	low := pf.buf[:len(data)]
+	for i, c := range data {
+		low[i] = asciiLower[c]
+	}
+	return !bytes.Contains(low, pf.needle)
+}
+
+func searchFile(ctx context.Context, root, rel string, re *regexp.Regexp, whole bool, pf *prefilter) []Hit {
 	p := filepath.Join(root, filepath.FromSlash(rel))
 	info, err := os.Stat(p)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > MaxSearchFileSize {
@@ -250,7 +316,7 @@ func searchFile(ctx context.Context, root, rel string, re *regexp.Regexp, whole 
 	if bytes.IndexByte(head, 0) >= 0 {
 		return nil // binary
 	}
-	if !re.Match(data) {
+	if pf.skip(data) || !re.Match(data) {
 		return nil
 	}
 	var hits []Hit
