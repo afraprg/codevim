@@ -49,6 +49,7 @@ type Terminal struct {
 	rows     int
 	exited   bool
 	failure  string // why the emulator stopped, when it panicked
+	filter   csiFilter
 	onUpdate func()
 	onExit   func()
 	done     chan struct{}
@@ -142,7 +143,7 @@ func (t *Terminal) readLoop() {
 		}
 	}()
 	buf := make([]byte, 32*1024)
-	var pending []byte
+	var pending, out []byte
 	for {
 		n, err := t.pty.Read(buf)
 		if n > 0 {
@@ -157,7 +158,8 @@ func (t *Terminal) readLoop() {
 					break
 				}
 			}
-			_, _ = t.vt.Write(data[:cut])
+			out = t.filter.filter(out[:0], data[:cut])
+			_, _ = t.vt.Write(out)
 			pending = append([]byte(nil), data[cut:]...)
 			if t.onUpdate != nil {
 				t.onUpdate()

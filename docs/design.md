@@ -12,7 +12,7 @@ terminal tool: one static binary, no daemons, no language servers.
 | Terminal I/O | `github.com/gdamore/tcell/v2` | Cell-level double buffering (only changed cells are written), mouse, bracketed paste, focus events, true-color with automatic down-sampling to 256/16 colors, Windows console support, and it enables the kitty/`modifyOtherKeys`/win32-input keyboard protocols automatically when the terminal supports them. It also ships a simulation screen used by the UI tests. |
 | Highlighting | `github.com/alecthomas/chroma/v2` | Pure Go, ~280 lexers including every language in the requirements, filename/MIME matching. |
 | Config | `github.com/BurntSushi/toml` | Small, strict, reports undecoded (unknown) keys so we can warn about typos. |
-| Integrated terminal | `github.com/creack/pty` + `github.com/hinshun/vt10x` | PTY spawn/resize plus a VT100/xterm state machine. Unix only; the panel reports "unsupported" on Windows. |
+| Integrated terminal | `github.com/creack/pty` + `github.com/hinshun/vt10x` | PTY spawn/resize plus a VT100/xterm state machine. The shell's output passes a filter that caps CSI counts at 9999 first (vt10x loops on huge counts and panics on negative ones), and a panic in the emulator ends only the panel's shell. Unix only; the panel reports "unsupported" on Windows. |
 | Unicode | `github.com/rivo/uniseg` (already a tcell dependency) | Grapheme clusters and display widths. |
 
 Written in-house because they are small and dependency-free: fuzzy matching,
