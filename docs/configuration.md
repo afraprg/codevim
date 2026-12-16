@@ -77,7 +77,7 @@ Roles the interface itself uses, besides `editor.*`, `syntax.*`, `tabs.*`,
 | `dialog.button`, `dialog.buttonFocus`, `dialog.buttonDanger` | dialog buttons: idle, focused, and focused on a destructive choice |
 | `terminal`, `terminal.ansi0` … `terminal.ansi15` | the terminal panel's own colours and its 16 ANSI colours (black, red, green, yellow, blue, magenta, cyan, white, then the bright eight). Leave the ANSI roles out, as `contrast` does, to use your terminal's palette |
 
-## Where codevim keeps its state
+## Where CodeVim keeps its state
 
 Sessions and recent files are stored in `~/.local/state/codevim`
 (`$XDG_STATE_HOME`; `CODEVIM_STATE_DIR` overrides).

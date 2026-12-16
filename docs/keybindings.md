@@ -1,6 +1,6 @@
 # Keybindings
 
-Every action in codevim is a command with an ID (for example `file.save`).
+Every action in CodeVim is a command with an ID (for example `file.save`).
 Keys are bound to command IDs, so the keyboard, the command palette and the
 mouse all run the same code. Press `Ctrl+K H` (or run **Keyboard Shortcuts**
 from the palette) for a searchable list of the bindings that are active right
@@ -12,7 +12,7 @@ Terminals deliver keys as byte sequences, and many combinations are lost on the
 way:
 
 * **Cmd (⌘) on macOS** is almost always captured by the terminal app (Cmd+C,
-  Cmd+S, Cmd+W…). codevim binds the JetBrains Cmd shortcuts *and* the same
+  Cmd+S, Cmd+W…). CodeVim binds the JetBrains Cmd shortcuts *and* the same
   shortcut with Ctrl, so Ctrl+S, Ctrl+Z… work in every macOS terminal. Cmd
   shortcuts only arrive in terminals that forward Super/Cmd through the kitty
   keyboard protocol and are configured not to consume them.
@@ -20,19 +20,19 @@ way:
   (macOS Terminal.app, GNOME Terminal/VTE, tmux without `extended-keys`). It is
   only distinguishable when the terminal supports the kitty keyboard protocol or
   xterm `modifyOtherKeys` (kitty, Ghostty, WezTerm, Alacritty, foot, iTerm2 with
-  "CSI u" reporting, Windows Terminal, xterm). codevim enables those protocols
+  "CSI u" reporting, Windows Terminal, xterm). CodeVim enables those protocols
   automatically. So in Terminal.app, **Ctrl+Shift+F opens Find (Ctrl+F) and
   Ctrl+Shift+A selects all (Ctrl+A)**: use Ctrl+K F and F1 there. In iTerm2,
   turn on Settings → Profiles → Keys → "Report keys using CSI u"; in WezTerm
   set `enable_kitty_keyboard = true`.
 * **Ctrl+Tab, Ctrl+Backspace, Ctrl+/** follow the same rule. Ctrl+/ is
-  special-cased: most legacy terminals send `0x1F` for it, which codevim reads
+  special-cased: most legacy terminals send `0x1F` for it, which CodeVim reads
   as Ctrl+/.
 * **Option/Alt on macOS** only works as Alt when the terminal sends it as Meta
   ("Use Option as Meta key" in Terminal.app, "Esc+" in iTerm2). Otherwise
   Option types special characters.
 * **Ctrl+S / Ctrl+Q** (XON/XOFF) and **Ctrl+Z / Ctrl+C** (signals) are safe:
-  codevim switches the terminal to raw mode, so it receives them as keys.
+  CodeVim switches the terminal to raw mode, so it receives them as keys.
 * **tmux / screen**: add `set -s extended-keys on` (tmux ≥ 3.2) to forward
   modified keys; otherwise the legacy fallbacks below apply.
 
@@ -42,14 +42,14 @@ has a fallback that works in a plain VT100-style terminal, usually a
 status bar shows `Ctrl+K …` while a sequence is pending. **F1** opens the
 command palette, which reaches every command.
 
-codevim asks the terminal at startup which protocols it supports. When the
+CodeVim asks the terminal at startup which protocols it supports. When the
 answer is "none", menus, hints and the status bar show the fallback keys
 instead, the Keyboard Shortcuts list (Ctrl+K H) marks keys the terminal cannot
 send with †, and the first time a key such as Ctrl+F arrives that might really
 have been Ctrl+Shift+F, the status bar names the key to use instead.
 
 To see exactly what your terminal sends, run **`codevim --keys`**: it reports
-the detected protocols and, for every key you press, the key codevim receives
+the detected protocols and, for every key you press, the key CodeVim receives
 and the command it runs (Esc twice quits).
 
 ## Default bindings
@@ -328,7 +328,7 @@ from anywhere. Up to 100 operations are remembered for the session:
 * create file or folder (including sub-folders created by `a/b/new.go`),
 * rename, move (cut/paste, drag), copy (copy/paste, Alt-drag, files dropped
   from Finder),
-* delete: deleted items go to codevim's trash (in its state folder) and
+* delete: deleted items go to CodeVim's trash (in its state folder) and
   stay there for 7 days, so an undo brings them back with their content.
   If that folder is on another disk than the project, delete is permanent and
   the confirmation says so.
@@ -377,14 +377,14 @@ right-click menu.
 ### Drag and drop (explorer)
 
 * **Move**: drag a file or folder onto a folder (or below the last row for
-  the project root) and release; codevim asks before moving. Open files follow
+  the project root) and release; CodeVim asks before moving. Open files follow
   the move, unsaved changes included. Esc while dragging cancels.
 * **Copy**: hold Alt (or Ctrl) while releasing. Copying into the same folder
   names the copy like Finder: `a copy.go`, `a copy 2.go`.
 * **Open in a pane**: drop a file onto an editor pane to open it there.
 * **From Finder / your file manager**: click the target folder in the
   explorer, then drag files onto the terminal window. Terminals deliver a drop
-  as pasted paths, so codevim recognizes them while the explorer has focus and
+  as pasted paths, so CodeVim recognizes them while the explorer has focus and
   offers to copy them into that folder. Elsewhere the paths are pasted as text.
 * Plain clicks still open files and expand folders; a click acts on release so
   that rows can be dragged.

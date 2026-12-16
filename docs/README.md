@@ -1,6 +1,6 @@
-# codevim for developers
+# CodeVim for developers
 
-codevim is a Go program with no cgo and no runtime dependencies. This page is
+CodeVim is a Go program with no cgo and no runtime dependencies. This page is
 the way in: how to build and test it, how the code is laid out, and how the
 README's pictures are made.
 
@@ -63,7 +63,7 @@ for the full table and how each number is produced):
 `docs/images/hero.png` and `docs/images/demo.gif` are frames of the real
 application. `TestReadmeMedia` in `internal/app/media_test.go` builds a small
 project (a Go service, a TypeScript client and a Python script) in a temporary
-git repository, drives codevim with a script on a simulated screen (the
+git repository, drives CodeVim with a script on a simulated screen (the
 terminal panel runs a real `zsh`, `git` and `go test`), and writes each frame
 as HTML. `docs/media/render.sh` turns those into images
 with headless Chrome and into the GIF with ffmpeg:

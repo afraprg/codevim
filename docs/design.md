@@ -1,6 +1,6 @@
-# codevim design
+# CodeVim design
 
-`codevim` is a non-modal terminal code editor written in Go. It aims for the
+CodeVim is a non-modal terminal code editor written in Go. It aims for the
 editing ergonomics of a desktop IDE (JetBrains-style shortcuts, tabs, a project
 tree, fuzzy file search, project-wide search) with the footprint of a small
 terminal tool: one static binary, no daemons, no language servers.
