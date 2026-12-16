@@ -336,6 +336,29 @@ document's version after it and each file's content before and after, so
 that undo in any of the documents, while its last change is the rename,
 undoes it everywhere (skipping files changed since), and redo redoes it.
 
+## Change Signature
+
+Go only, for functions and methods with source in the module (not
+interface methods or generic functions). The declaration and its uses
+are found and checked as for Inline. Parameters are listed one per name
+with their type as written; each keeps the index it had (`From`), new
+ones have -1 and a default value, which is required when there are
+calls. Names must be all present or all absent, distinct, not the
+receiver's; types and defaults must parse; only the last parameter may be
+variadic, and the variadic one must stay last.
+
+The parameter list is rewritten with neighbours of one type sharing it
+(`a, b int`), the results replaced as typed, and the name changed at
+every occurrence, value uses included. In the body, uses of renamed
+parameters are renamed; uses of removed ones, and outer names a new or
+renamed parameter would now hide, are reported. Each call's arguments are
+grouped by parameter (all the variadic ones in one group, keeping a
+trailing `...`), then written in the new order with defaults for new
+parameters; a method expression's receiver stays first. Calls whose
+arguments come from one multi-value call are left and reported, and
+dropped arguments with calls are reported. The result is type-checked,
+gofmt-formatted when the file was, and applied as Inline's edits are.
+
 ## Inline
 
 Go only. The name at the caret is resolved and its uses found as for Find

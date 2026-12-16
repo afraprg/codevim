@@ -156,6 +156,7 @@ false` stops it opening by itself.
 | Extract variable (Go) | Ctrl+Alt+V | Cmd+Alt+V, Ctrl+Alt+V | Ctrl+K Shift+V |
 | Extract method (Go) | Ctrl+Alt+M | Cmd+Alt+M, Ctrl+Alt+M | Ctrl+K Shift+M |
 | Inline (Go) | Ctrl+Alt+N | Cmd+Alt+N, Ctrl+Alt+N | Ctrl+K Shift+I |
+| Change signature (Go) | Ctrl+F6 | Cmd+F6, Ctrl+F6 | Ctrl+K Shift+S |
 
 Back and forward move through the places you jumped from: declarations,
 usages, Go to Line and Find in Project results. Usages always open in a
@@ -171,6 +172,19 @@ renames the ticked ones. Open files are changed in the editor (save them as
 usual); other files are rewritten on disk. **Ctrl+Z** in any changed file
 undoes the rename in all of them, and **Ctrl+Shift+Z** redoes it. Shift+F6
 with no name at the caret renames the file instead.
+
+Change Signature opens a dialog for the function or method at the caret
+(on its declaration or any call): its name, a table of parameters (name,
+type, and for new ones the default value the calls pass) and its
+results, with the signature it will have below. Up and Down move between
+rows, Tab between cells, Alt+Up and Alt+Down move a parameter, Ctrl+N
+(or Alt+Insert) adds one after the current row, Ctrl+D (or Alt+Delete)
+removes it, and Enter applies the change: the declaration, the body's
+uses of renamed parameters, and every call's arguments, in every
+package. If it would not compile, the body still uses a removed
+parameter, or an argument with calls would be dropped, a dialog lists
+the problems; Back returns to the form. One Ctrl+Z undoes it in every
+file.
 
 Inline works on the name at the caret: a local variable or constant is
 replaced by its value, a package constant too (in every package), and a

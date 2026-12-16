@@ -1,6 +1,7 @@
 package app
 
 import (
+	"codevim/internal/complete"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -21,6 +22,9 @@ func (h *harness) waitDialog(want string) {
 				title = d.title + ": " + d.msg
 			case *promptDialog:
 				title = d.title + ": " + d.label + " " + d.input.text
+			case *sigDialog:
+				ch := d.change()
+				title = "Change Signature: " + complete.SigText(d.info.Recv, ch.Name, ch.Params, ch.Results) + " " + d.err
 			}
 		})
 		if strings.Contains(title, want) {

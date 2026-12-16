@@ -30,6 +30,15 @@ const (
 	InlineThis
 )
 
+// EditPlan is what a refactoring changes in the module's files.
+type EditPlan struct {
+	Edits     map[string][]TextEdit // by file, in order, on the text hashed in Bases
+	Bases     map[string]uint64     // TextHash of each edited file's text
+	CaretPath string                // where the caret goes afterwards
+	CaretAt   int                   // an offset in CaretPath's edited text
+	Problems  []string              // what it would break; none when it is safe
+}
+
 // InlinePlan is what inlining a name changes.
 type InlinePlan struct {
 	Kind  string // variable, constant, function or method
@@ -37,12 +46,7 @@ type InlinePlan struct {
 	Uses  int    // the uses InlineAll replaces
 	AtUse bool   // the caret is on a use, so InlineThis can replace just it
 	Keeps string // why InlineAll keeps the declaration; "" when it is removed
-
-	Edits     map[string][]TextEdit // by file, in order, on the text hashed in Bases
-	Bases     map[string]uint64     // TextHash of each edited file's text
-	CaretPath string                // where the caret goes afterwards
-	CaretAt   int                   // an offset in CaretPath's edited text
-	Problems  []string
+	EditPlan
 }
 
 // TextHash identifies a file's text, so that edits are applied only to the
@@ -96,57 +100,11 @@ func (e *GoEngine) Inline(ctx context.Context, req GoRequest, scope InlineScope)
 	default:
 		return plan, fmt.Errorf("%s is a %s; only variables, constants, functions and methods can be inlined", obj.Name(), kindName(obj))
 	}
-	decl := u.sym.Decl
-	root, _ := moduleOf(filepath.Dir(req.Filename))
-	if decl.Path == "" || root == "" {
-		return plan, fmt.Errorf("%s has no source in this module", obj.Name())
+	rb, err := e.loadRefactor(ctx, req, u)
+	if err != nil {
+		return plan, err
 	}
-	if r, err := filepath.Rel(root, decl.Path); err != nil || strings.HasPrefix(r, "..") {
-		return plan, fmt.Errorf("%s is declared outside this module", obj.Name())
-	}
-
-	dirs := u.dirs
-	if d := filepath.Dir(decl.Path); !containsString(dirs, d) {
-		dirs = append(dirs, d)
-	}
-	base := map[string]string{req.Filename: req.Src}
-	for p, s := range req.Overlay {
-		base[p] = s
-	}
-	beforeErrs, checks := e.checkDirs(ctx, dirs, base, root)
-	if ctx.Err() != nil {
-		return plan, ctx.Err()
-	}
-	in := &inliner{e: e, keys: &keyer{e: e, owners: map[*types.Package]map[*types.Var]string{}},
-		texts: map[string]string{}, files: map[string]*srcFile{}, edits: map[string][]*iedit{},
-		adds: map[string]map[string]string{}, taken: map[ast.Node]map[string]bool{}}
-	for p, s := range base {
-		in.texts[p] = s
-	}
-	in.index(checks)
-
-	// The declaration and the uses.
-	var declSite, caretSite *site
-	var uses []*site
-	for _, l := range u.locs {
-		s := in.locate(l)
-		if s == nil {
-			continue
-		}
-		if l.Decl {
-			if declSite == nil {
-				declSite = s
-			}
-			continue
-		}
-		uses = append(uses, s)
-		if l.Path == req.Filename && s.at <= req.Offset && req.Offset <= s.at+len(s.id.Name) {
-			caretSite = s
-		}
-	}
-	if declSite == nil {
-		return plan, fmt.Errorf("the declaration of %s could not be read", obj.Name())
-	}
+	in, declSite, caretSite, uses := rb.in, rb.declSite, rb.caretSite, rb.uses
 	plan.AtUse = caretSite != nil
 	in.caretSite = caretSite
 	if scope == InlineThis && caretSite == nil {
@@ -222,35 +180,9 @@ func (e *GoEngine) Inline(ctx context.Context, req GoRequest, scope InlineScope)
 		return plan, nil
 	}
 
-	// The edited text, checked.
-	if err := in.finish(); err != nil {
+	if err := e.verifyRefactor(ctx, rb, &plan.EditPlan); err != nil {
 		return plan, err
 	}
-	after := map[string]string{}
-	for p, s := range base {
-		after[p] = s
-	}
-	for p, s := range in.out {
-		after[p] = s
-	}
-	afterErrs, checked := e.checkDirs(ctx, dirs, after, root)
-	if ctx.Err() != nil {
-		return plan, ctx.Err()
-	}
-	if in.fixConversions(checked) {
-		if err := in.finish(); err != nil {
-			return plan, err
-		}
-		for p, s := range in.out {
-			after[p] = s
-		}
-		afterErrs, checked = e.checkDirs(ctx, dirs, after, root)
-		if ctx.Err() != nil {
-			return plan, ctx.Err()
-		}
-	}
-	plan.Problems = append(newErrors(beforeErrs, afterErrs, func(s string) string { return s }), in.checkRefs(checked)...)
-	plan.Problems = append(plan.Problems, in.warn...)
 	plan.CaretPath = req.Filename
 	plan.CaretAt = in.newOffset(req.Filename, req.Offset)
 	if caretSite != nil && in.caret != nil {
@@ -258,14 +190,121 @@ func (e *GoEngine) Inline(ctx context.Context, req GoRequest, scope InlineScope)
 	} else if in.declEdit != nil && in.declEdit.sf.path == req.Filename {
 		plan.CaretAt = in.declEdit.newStart
 	}
-	in.gofmt(&plan)
+	in.complete(&plan.EditPlan)
+	return plan, nil
+}
+
+// refactorBase is a name's declaration and uses, in packages checked
+// together, ready to edit.
+type refactorBase struct {
+	in                  *inliner
+	declSite, caretSite *site
+	uses                []*site
+	before              []checkErr
+	dirs                []string
+	root                string
+	base                map[string]string
+}
+
+// loadRefactor type-checks the packages with u's declaration and uses
+// together, and finds them there.
+func (e *GoEngine) loadRefactor(ctx context.Context, req GoRequest, u found) (*refactorBase, error) {
+	obj := u.obj
+	decl := u.sym.Decl
+	root, _ := moduleOf(filepath.Dir(req.Filename))
+	if decl.Path == "" || root == "" {
+		return nil, fmt.Errorf("%s has no source in this module", obj.Name())
+	}
+	if r, err := filepath.Rel(root, decl.Path); err != nil || strings.HasPrefix(r, "..") {
+		return nil, fmt.Errorf("%s is declared outside this module", obj.Name())
+	}
+	dirs := u.dirs
+	if d := filepath.Dir(decl.Path); !containsString(dirs, d) {
+		dirs = append(dirs, d)
+	}
+	base := map[string]string{req.Filename: req.Src}
+	for p, s := range req.Overlay {
+		base[p] = s
+	}
+	before, checks := e.checkDirs(ctx, dirs, base, root)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	in := &inliner{e: e, keys: &keyer{e: e, owners: map[*types.Package]map[*types.Var]string{}},
+		texts: map[string]string{}, files: map[string]*srcFile{}, edits: map[string][]*iedit{},
+		adds: map[string]map[string]string{}, taken: map[ast.Node]map[string]bool{}}
+	for p, s := range base {
+		in.texts[p] = s
+	}
+	in.index(checks)
+	rb := &refactorBase{in: in, before: before, dirs: dirs, root: root, base: base}
+	for _, l := range u.locs {
+		s := in.locate(l)
+		if s == nil {
+			continue
+		}
+		if l.Decl {
+			if rb.declSite == nil {
+				rb.declSite = s
+			}
+			continue
+		}
+		rb.uses = append(rb.uses, s)
+		if l.Path == req.Filename && s.at <= req.Offset && req.Offset <= s.at+len(s.id.Name) {
+			rb.caretSite = s
+		}
+	}
+	if rb.declSite == nil {
+		return nil, fmt.Errorf("the declaration of %s could not be read", obj.Name())
+	}
+	return rb, nil
+}
+
+// verifyRefactor makes the edited text and type-checks it, adding
+// conversions to constants that need them, and puts what it would break in
+// plan.Problems.
+func (e *GoEngine) verifyRefactor(ctx context.Context, rb *refactorBase, plan *EditPlan) error {
+	in := rb.in
+	if err := in.finish(); err != nil {
+		return err
+	}
+	after := map[string]string{}
+	for p, s := range rb.base {
+		after[p] = s
+	}
+	for p, s := range in.out {
+		after[p] = s
+	}
+	afterErrs, checked := e.checkDirs(ctx, rb.dirs, after, rb.root)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if in.fixConversions(checked) {
+		if err := in.finish(); err != nil {
+			return err
+		}
+		for p, s := range in.out {
+			after[p] = s
+		}
+		afterErrs, checked = e.checkDirs(ctx, rb.dirs, after, rb.root)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+	}
+	plan.Problems = append(newErrors(rb.before, afterErrs, func(s string) string { return s }), in.checkRefs(checked)...)
+	plan.Problems = append(plan.Problems, in.warn...)
+	return nil
+}
+
+// complete formats the edited files and fills in plan's edits.
+func (in *inliner) complete(plan *EditPlan) {
+	in.gofmt(plan)
 	plan.Edits = map[string][]TextEdit{}
 	plan.Bases = map[string]uint64{}
 	for p, eds := range in.final {
 		plan.Edits[p] = eds
 		plan.Bases[p] = TextHash(in.texts[p])
 	}
-	return plan, nil
 }
 
 // inliner holds one Inline request's files and edits.
@@ -1858,7 +1897,7 @@ func docStart(src string, start int) int {
 
 // gofmt formats the edited files that were formatted before, so that the
 // inlined code reads as if written there, and moves the caret with them.
-func (in *inliner) gofmt(plan *InlinePlan) {
+func (in *inliner) gofmt(plan *EditPlan) {
 	for path, out := range in.out {
 		orig := in.texts[path]
 		if f, err := format.Source([]byte(orig)); err != nil || string(f) != orig {
