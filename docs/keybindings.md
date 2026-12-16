@@ -155,6 +155,7 @@ false` stops it opening by itself.
 | Rename the symbol at the caret | Shift+F6, F2 | Shift+F6, F2 | Ctrl+K Shift+R |
 | Extract variable (Go) | Ctrl+Alt+V | Cmd+Alt+V, Ctrl+Alt+V | Ctrl+K Shift+V |
 | Extract method (Go) | Ctrl+Alt+M | Cmd+Alt+M, Ctrl+Alt+M | Ctrl+K Shift+M |
+| Inline (Go) | Ctrl+Alt+N | Cmd+Alt+N, Ctrl+Alt+N | Ctrl+K Shift+I |
 
 Back and forward move through the places you jumped from: declarations,
 usages, Go to Line and Find in Project results. Usages always open in a
@@ -170,6 +171,20 @@ renames the ticked ones. Open files are changed in the editor (save them as
 usual); other files are rewritten on disk. **Ctrl+Z** in any changed file
 undoes the rename in all of them, and **Ctrl+Shift+Z** redoes it. Shift+F6
 with no name at the caret renames the file instead.
+
+Inline works on the name at the caret: a local variable or constant is
+replaced by its value, a package constant too (in every package), and a
+function or method call by the function's body. On a use it asks
+whether to inline every use and remove the declaration, or only that
+one; on the declaration it inlines every use. Arguments go straight into
+the body when that keeps their meaning, else into variables first; the
+body's names get a number when they would clash; package names are
+qualified and imported where needed, and the declaration's imports that
+nothing uses any more are removed. Functions with a `defer`, labels, more
+than one `return`, named results or type parameters, and functions that
+call themselves, are refused with the reason. If the result would not
+compile, or a variable's value has calls that would now run more often
+or later, a dialog says so first. One Ctrl+Z undoes it in every file.
 
 Extract Variable takes the selected expression; without a selection it
 lists the expressions around the caret, innermost first, and selects each

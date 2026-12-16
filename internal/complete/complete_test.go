@@ -632,3 +632,218 @@ func handle(r *http.Request, items []string) int {
 		t.Errorf("choices %q %v", texts, err)
 	}
 }
+
+func TestGoInline(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("needs the go command")
+	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/m\n\ngo 1.22\n"), 0o644)
+	os.MkdirAll(filepath.Join(dir, "util"), 0o755)
+	utilPath := filepath.Join(dir, "util", "util.go")
+	util := `package util
+
+import "strings"
+
+const Prefix = "item-"
+
+const limit = 3
+
+// Label names an item.
+func Label(s string) string {
+	return Prefix + strings.ToUpper(s)
+}
+
+// Clamp keeps n under the limit.
+func Clamp(n int) int {
+	if n > limit {
+		n = limit
+	}
+	return n
+}
+`
+	os.WriteFile(utilPath, []byte(util), 0o644)
+	path := filepath.Join(dir, "main.go")
+	src := `package main
+
+import (
+	"fmt"
+
+	"example.com/m/util"
+)
+
+type Shop struct{ items []string }
+
+func (s *Shop) count() int {
+	return len(s.items)
+}
+
+func double(n int) int {
+	return n * 2
+}
+
+func greet(name string) {
+	msg := "hi " + name
+	fmt.Println(msg)
+}
+
+func area(w, h float64) float64 {
+	return w * h
+}
+
+func sum(xs []int) int {
+	t := 0
+	for _, x := range xs {
+		t += x
+	}
+	return t
+}
+
+func load() []int { return []int{1, 2} }
+
+func early(n int) int {
+	if n > 0 {
+		return 1
+	}
+	return 0
+}
+
+func main() {
+	s := &Shop{}
+	total := s.count() + 1
+	fmt.Println(total, total*3)
+	fmt.Println(double(total + 1))
+	msg := "x"
+	greet(msg)
+	fmt.Println(area(2, 3), util.Label(msg), util.Clamp(total))
+	n := 5
+	fmt.Println(n / 2 * 1.0)
+	fmt.Println(sum(load()), early(n))
+}
+`
+	os.WriteFile(path, []byte(src), 0o644)
+	e := NewGoEngine()
+	at := func(s string, n int) int {
+		i := -1
+		for ; n >= 0; n-- {
+			i += 1 + strings.Index(src[i+1:], s)
+		}
+		return i
+	}
+	apply := func(p InlinePlan, file, text string) string {
+		eds := p.Edits[file]
+		for i := len(eds) - 1; i >= 0; i-- {
+			text = text[:eds[i].Start] + eds[i].New + text[eds[i].End:]
+		}
+		return text
+	}
+	run := func(what string, off int, scope InlineScope) (InlinePlan, string) {
+		t.Helper()
+		p, err := e.Inline(context.Background(), GoRequest{Filename: path, Src: src, Offset: off}, scope)
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		return p, apply(p, path, src)
+	}
+	has := func(what, out string, want ...string) {
+		t.Helper()
+		for _, w := range want {
+			if !strings.Contains(out, w) {
+				t.Errorf("%s: lacks %q:\n%s", what, w, out)
+			}
+		}
+	}
+	hasnt := func(what, out string, bad ...string) {
+		t.Helper()
+		for _, w := range bad {
+			if strings.Contains(out, w) {
+				t.Errorf("%s: still has %q:\n%s", what, w, out)
+			}
+		}
+	}
+
+	// A variable: every use, with parentheses where needed.
+	p, _ := run("total preview", at("total :=", 0), InlinePreview)
+	if p.Kind != "variable" || p.Uses != 4 || p.AtUse || p.Keeps != "" {
+		t.Errorf("total preview: %+v", p)
+	}
+	p, out := run("total", at("total :=", 0), InlineAll)
+	has("total", out, "fmt.Println(s.count()+1, (s.count()+1)*3)", "double(s.count() + 1 + 1)", "util.Clamp(s.count()+1))")
+	hasnt("total", out, "total")
+	if !strings.Contains(strings.Join(p.Problems, "\n"), "would run 4 times") {
+		t.Errorf("total: no warning about the call: %q", p.Problems)
+	}
+	// Only this use.
+	p, out = run("total this", at("total*3", 0), InlineThis)
+	has("total this", out, "fmt.Println(total, (s.count()+1)*3)", "total := s.count() + 1")
+	if len(p.Problems) != 1 || !strings.Contains(p.Problems[0], "2 times") {
+		t.Errorf("total this: %q", p.Problems)
+	}
+	// A constant's type is kept.
+	p, out = run("n", at("n / 2", 0), InlineAll)
+	has("n", out, "fmt.Println(int(5) / 2 * 1.0)")
+	hasnt("n", out, "n := 5")
+	if len(p.Problems) > 0 {
+		t.Errorf("n: %q", p.Problems)
+	}
+
+	// A function with a single return: arguments substituted.
+	p, out = run("double", at("double(total", 0), InlineAll)
+	has("double", out, "fmt.Println((total + 1) * 2)")
+	hasnt("double", out, "func double")
+	if len(p.Problems) > 0 || !p.AtUse {
+		t.Errorf("double: %+v", p)
+	}
+	// A method: the receiver is the argument.
+	_, out = run("count", at("count()", 1), InlineAll)
+	has("count", out, "total := len(s.items) + 1")
+	hasnt("count", out, "func (s *Shop) count")
+	// Statements: a call statement becomes them, names kept apart.
+	p, out = run("greet", at("greet(msg)", 0), InlineAll)
+	has("greet", out, "\tmsg := \"x\"\n\tmsg2 := \"hi \" + msg\n\tfmt.Println(msg2)\n")
+	if len(p.Problems) > 0 {
+		t.Errorf("greet: %q", p.Problems)
+	}
+	// Untyped constants keep their parameter type.
+	p, out = run("area", at("area(2", 0), InlineThis)
+	has("area", out, "fmt.Println(float64(2)*float64(3)")
+	if len(p.Problems) > 0 {
+		t.Errorf("area: %q", p.Problems)
+	}
+
+	// Statements before the call's statement; an argument used in a loop
+	// is evaluated once, into a variable.
+	p, out = run("sum", at("sum(load", 0), InlineAll)
+	has("sum", out, "\txs := load()\n\tt := 0\n\tfor _, x := range xs {\n\t\tt += x\n\t}\n\tfmt.Println(t, early(n))\n")
+	if len(p.Problems) > 0 {
+		t.Errorf("sum: %q", p.Problems)
+	}
+
+	// Across packages: names qualified, imports added, the declaration and
+	// its now unused import removed.
+	p, out = run("Label", at("Label", 0), InlineAll)
+	has("Label", out, `util.Prefix+strings.ToUpper(msg)`, "\t\"strings\"\n")
+	uout := apply(p, utilPath, util)
+	hasnt("Label util", uout, "func Label", "Label names", `"strings"`)
+	if len(p.Problems) > 0 {
+		t.Errorf("Label: %q", p.Problems)
+	}
+	// An unexported name cannot be used from another package.
+	_, err := e.Inline(context.Background(), GoRequest{Filename: path, Src: src, Offset: at("Clamp", 0)}, InlineAll)
+	if err == nil || !strings.Contains(err.Error(), "doesn't export") {
+		t.Errorf("Clamp: %v", err)
+	}
+
+	// Refused.
+	for _, c := range []struct{ what, err string }{
+		{"Shop{", "only variables, constants, functions and methods"},
+		{"Println", "outside this module"},
+		{"items []", "is a field"},
+		{"early(n)", "returns from more than one place"},
+	} {
+		_, err := e.Inline(context.Background(), GoRequest{Filename: path, Src: src, Offset: at(c.what, 0)}, InlinePreview)
+		if err == nil || !strings.Contains(err.Error(), c.err) {
+			t.Errorf("%s: %v, want %q", c.what, err, c.err)
+		}
+	}
+}

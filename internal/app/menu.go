@@ -392,6 +392,7 @@ func (a *App) editorMenu() []menuItem {
 		{label: "Rename…", cmd: "refactor.rename"},
 		{label: "Extract Variable…", cmd: "refactor.extractVariable"},
 		{label: "Extract Method…", cmd: "refactor.extractMethod"},
+		{label: "Inline…", cmd: "refactor.inline"},
 		menuSep(),
 		{label: "Select All", cmd: "edit.selectAll"},
 		{label: "Toggle Line Comment", cmd: "edit.toggleComment"},

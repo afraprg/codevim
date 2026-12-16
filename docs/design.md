@@ -336,6 +336,57 @@ document's version after it and each file's content before and after, so
 that undo in any of the documents, while its last change is the rename,
 undoes it everywhere (skipping files changed since), and redo redoes it.
 
+## Inline
+
+Go only. The name at the caret is resolved and its uses found as for Find
+Usages; the packages they are in are type-checked again together (with
+the declaring package), and the edits are made on those checks.
+
+A local variable must be declared with a value (`x := v`, `var x = v`, one
+of a list) and never assigned, incremented, address-taken, or changed
+through a field, an array element or a pointer method afterwards. A
+constant must have its own value (not iota, not implied by the line
+above). The value is copied to each use, parenthesized by precedence,
+with a conversion when the declaration names a type the value doesn't
+have. Warnings: a value with calls that would run more than once or at
+another time, and variables it reads that change before a use.
+
+A function or method must have a body with one `return`, at the end, no
+`defer`, `recover` or labels, no named results or type parameters, and
+not call itself. Each call's receiver (with the `&` or `*` and embedded
+fields Go adds implicitly) and arguments are matched to the parameters
+(variadic ones into a slice literal). A parameter is replaced by its
+argument when the argument is pure (no calls but conversions and len,
+cap, min, max; no receives; no new slices or maps) and either a name or
+constant or used once, or when it is used once and nothing else in the
+body could run before it; otherwise `p := arg` (or `var p T = arg` when the
+types differ) is declared first. Unused parameters drop pure arguments
+and keep others as `_ = arg`. The body's statements go before the
+statement that has the call (with the same placement rules as Extract
+Variable), re-indented; a call statement is replaced by them. The return
+value takes the call's place, converted when the function's result type
+differs from the value's (an interface, say). Names the body declares
+are numbered when they would clash with any name in scope at the call,
+declared anywhere in the calling function, used in the arguments, or
+declared by an earlier inline in the same function. Names from the
+function's package are qualified, and unexported ones refused, when the
+call is in another package; package names follow the calling file's
+imports, which are added when missing.
+
+Untyped constants put where a context gives them their type are checked
+after the first type check: when their new context would type them
+differently, or would compute a larger constant expression differently
+(a division, shift, float or string in it), they get a conversion to the
+type they had, and the packages are checked again. Every name copied is
+checked to mean what it meant (locals by their declaration's moved
+position). Calls inside another inlined call's arguments, value uses and
+other refused calls are kept, and the declaration with them. Removing a
+declaration takes its comment and a blank line; imports used only by
+replaced or removed text go too. Edited files that were gofmt-formatted
+are formatted again, and the caret follows by counting non-space bytes.
+The edits apply to open documents as one undo step each and to other
+files on disk; a Ctrl+Z in a document undoes all of them.
+
 ## Extract Variable
 
 Go only. The selection must be exactly one expression with a single value

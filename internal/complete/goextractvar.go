@@ -38,6 +38,14 @@ type varTarget struct {
 	expr ast.Expr
 	stmt ast.Stmt   // the statement the declaration goes before
 	list []ast.Stmt // the statement list stmt is in
+	what string     // what the expression is, in messages; "the selection" by default
+}
+
+func (t *varTarget) noun() string {
+	if t.what != "" {
+		return t.what
+	}
+	return "the selection"
 }
 
 // prepareGo type-checks the request's package and returns offset
@@ -74,6 +82,15 @@ func pathTo(root ast.Node, off func(token.Pos) int, start, end int) []ast.Node {
 	ast.Inspect(root, func(n ast.Node) bool {
 		if n == nil {
 			return false
+		}
+		if ft, ok := n.(*ast.FuncType); ok && start < off(ft.Params.Pos()) {
+			// A declaration's type starts at "func", before its receiver
+			// and name.
+			for _, p := range path {
+				if fd, ok := p.(*ast.FuncDecl); ok && fd.Type == ft {
+					return false
+				}
+			}
 		}
 		if off(n.Pos()) <= start && end <= off(n.End()) {
 			path = append(path, n)
@@ -380,41 +397,41 @@ func (t *varTarget) place() error {
 		}
 	}
 	if si < 0 {
-		return errors.New("the selection is not inside a statement")
+		return errors.New(t.noun() + " is not inside a statement")
 	}
 	for i := si; i < len(t.path)-1; i++ {
 		n, child := t.path[i], t.path[i+1]
 		switch p := n.(type) {
 		case *ast.ForStmt:
 			if child == p.Cond || child == p.Post {
-				return errors.New("the selection is evaluated on every iteration of the loop")
+				return errors.New(t.noun() + " is evaluated on every iteration of the loop")
 			}
 		case *ast.IfStmt:
 			if i > si {
 				if parentIf, ok := t.path[i-1].(*ast.IfStmt); ok && parentIf.Else == p {
-					return errors.New("the selection is in an else-if, which is evaluated only when the conditions before it are false")
+					return errors.New(t.noun() + " is in an else-if, which is evaluated only when the conditions before it are false")
 				}
 			}
 		case *ast.CaseClause:
 			for _, e := range p.List {
 				if e == child {
-					return errors.New("the selection is a case expression, evaluated only when the cases before it don't match")
+					return errors.New(t.noun() + " is a case expression, evaluated only when the cases before it don't match")
 				}
 			}
 		case *ast.CommClause:
 			if child == p.Comm {
-				return errors.New("the selection is in a select case")
+				return errors.New(t.noun() + " is in a select case")
 			}
 		case *ast.TypeSwitchStmt:
 			if child == p.Assign {
-				return errors.New("the selection is a type switch guard")
+				return errors.New(t.noun() + " is a type switch guard")
 			}
 		case *ast.BinaryExpr:
 			if (p.Op == token.LAND || p.Op == token.LOR) && child == p.Y {
-				return fmt.Errorf("the selection is evaluated only when the left side of %s allows it", p.Op)
+				return fmt.Errorf("%s is evaluated only when the left side of %s allows it", t.noun(), p.Op)
 			}
 		case *ast.FuncLit:
-			return errors.New("the selection is in a function literal outside its body's statements")
+			return errors.New(t.noun() + " is in a function literal outside its body's statements")
 		}
 	}
 	// Names it uses must exist before the statement.
@@ -428,7 +445,7 @@ func (t *varTarget) place() error {
 		return bad == ""
 	})
 	if bad != "" {
-		return fmt.Errorf("the selection uses %s, declared in the same statement", bad)
+		return fmt.Errorf("%s uses %s, declared in the same statement", t.noun(), bad)
 	}
 	return nil
 }

@@ -213,11 +213,12 @@ func (e *GoEngine) checkFiles(ctx context.Context, fset *token.FileSet, files []
 		return nil
 	}
 	info := &types.Info{
-		Types:     map[ast.Expr]types.TypeAndValue{},
-		Defs:      map[*ast.Ident]types.Object{},
-		Uses:      map[*ast.Ident]types.Object{},
-		Scopes:    map[ast.Node]*types.Scope{},
-		Implicits: map[ast.Node]types.Object{},
+		Types:      map[ast.Expr]types.TypeAndValue{},
+		Defs:       map[*ast.Ident]types.Object{},
+		Uses:       map[*ast.Ident]types.Object{},
+		Scopes:     map[ast.Node]*types.Scope{},
+		Implicits:  map[ast.Node]types.Object{},
+		Selections: map[*ast.SelectorExpr]*types.Selection{},
 	}
 	name := files[0].Name.Name
 	path := importPathOf(fset.Position(files[0].Package).Filename, name)
