@@ -153,11 +153,18 @@ false` stops it opening by itself.
 | Find usages | Alt+F7, Shift+F12 | Alt+F7, Shift+F12 | Ctrl+K Shift+G |
 | Back / forward | Ctrl+Alt+← / → | Cmd+[ / Cmd+], Ctrl+Alt+← / → | Ctrl+K P / Ctrl+K Shift+P |
 | Rename the symbol at the caret | Shift+F6, F2 | Shift+F6, F2 | Ctrl+K Shift+R |
-| Extract variable (Go) | Ctrl+Alt+V | Cmd+Alt+V, Ctrl+Alt+V | Ctrl+K Shift+V |
-| Extract method (Go) | Ctrl+Alt+M | Cmd+Alt+M, Ctrl+Alt+M | Ctrl+K Shift+M |
-| Inline (Go) | Ctrl+Alt+N | Cmd+Alt+N, Ctrl+Alt+N | Ctrl+K Shift+I |
-| Change signature (Go) | Ctrl+F6 | Cmd+F6, Ctrl+F6 | Ctrl+K Shift+S |
-| Safe delete (Go) | Alt+Delete | Cmd+Delete | Ctrl+K Shift+D |
+| Extract variable | Ctrl+Alt+V | Cmd+Alt+V, Ctrl+Alt+V | Ctrl+K Shift+V |
+| Extract method | Ctrl+Alt+M | Cmd+Alt+M, Ctrl+Alt+M | Ctrl+K Shift+M |
+| Inline | Ctrl+Alt+N | Cmd+Alt+N, Ctrl+Alt+N | Ctrl+K Shift+I |
+| Change signature | Ctrl+F6 | Cmd+F6, Ctrl+F6 | Ctrl+K Shift+S |
+| Safe delete | Alt+Delete | Cmd+Delete | Ctrl+K Shift+D |
+
+The refactorings below work in Go and in JavaScript, TypeScript, Python,
+Ruby, Java, Kotlin, Swift, Rust, C, C++, C#, PHP, Lua, Dart, Scala and
+Groovy. In Go they're type-checked. In the others they work from the
+code's syntax, and finding calls and usages by name: the dialogs say so
+("text matches"), and anything guessed (a parameter's type, say) is listed
+before the change.
 
 Back and forward move through the places you jumped from: declarations,
 usages, Go to Line and Find in Project results. Usages always open in a

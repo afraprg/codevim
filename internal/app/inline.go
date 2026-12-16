@@ -14,7 +14,8 @@ import (
 // Inline, like GoLand's Ctrl+Alt+N: the local variable, constant, function
 // or method at the caret is replaced by its value or body where it is used.
 // On a use, the user chooses between every use (removing the declaration)
-// and only that one. Go only.
+// and only that one. Go files are type-checked; other languages are read
+// from their text.
 
 func (a *App) inlineSymbol() {
 	a.focusEditorForNav()
@@ -22,8 +23,8 @@ func (a *App) inlineSymbol() {
 	if t == nil {
 		return
 	}
-	if !a.useGoEngine(t.ds) {
-		a.infof("Inline works in saved Go files")
+	eng := a.refactorerFor(t.ds, "Inline")
+	if eng == nil {
 		return
 	}
 	v, ds := t.view, t.ds
@@ -34,7 +35,6 @@ func (a *App) inlineSymbol() {
 	off := v.Doc.Buffer().OffsetOf(v.Primary().Pos)
 	req := a.goRequest(navTarget{ds: ds, view: v, off: off})
 	version := ds.doc.Version()
-	eng := a.goEng()
 	ctx, seq := a.navStart()
 	a.navBusy(seq, "Reading the code…")
 	a.goSafe(func(context.Context) {
@@ -48,14 +48,14 @@ func (a *App) inlineSymbol() {
 			case err != nil:
 				a.errorf("Cannot inline: %v", err)
 			case ds.doc.Version() == version:
-				a.askInline(ds, v, req, plan, version)
+				a.askInline(eng, ds, v, req, plan, version)
 			}
 		})
 	})
 }
 
 // askInline asks what to inline: every use, or the one at the caret.
-func (a *App) askInline(ds *docState, v *editor.View, req complete.GoRequest, plan complete.InlinePlan, version uint64) {
+func (a *App) askInline(eng refactorer, ds *docState, v *editor.View, req complete.GoRequest, plan complete.InlinePlan, version uint64) {
 	one, many := "usage", "usages"
 	if plan.Kind == "function" || plan.Kind == "method" {
 		one, many = "call", "calls"
@@ -75,7 +75,7 @@ func (a *App) askInline(ds *docState, v *editor.View, req complete.GoRequest, pl
 		buttons := []string{"Inline", "Cancel"}
 		a.openDialog(newConfirm(title, msg, buttons, 0, func(choice int) {
 			if choice == 0 {
-				a.runInline(ds, v, req, plan, complete.InlineAll, version)
+				a.runInline(eng, ds, v, req, plan, complete.InlineAll, version)
 			}
 		}))
 		return
@@ -84,17 +84,16 @@ func (a *App) askInline(ds *docState, v *editor.View, req complete.GoRequest, pl
 	a.openDialog(newConfirm(title, msg, buttons, 0, func(choice int) {
 		switch choice {
 		case 0:
-			a.runInline(ds, v, req, plan, complete.InlineAll, version)
+			a.runInline(eng, ds, v, req, plan, complete.InlineAll, version)
 		case 1:
-			a.runInline(ds, v, req, plan, complete.InlineThis, version)
+			a.runInline(eng, ds, v, req, plan, complete.InlineThis, version)
 		}
 	}))
 }
 
-func (a *App) runInline(ds *docState, v *editor.View, req complete.GoRequest, preview complete.InlinePlan, scope complete.InlineScope, version uint64) {
+func (a *App) runInline(eng refactorer, ds *docState, v *editor.View, req complete.GoRequest, preview complete.InlinePlan, scope complete.InlineScope, version uint64) {
 	ctx, seq := a.navStart()
 	a.navBusy(seq, fmt.Sprintf("Inlining %s…", preview.Name))
-	eng := a.goEng()
 	a.goSafe(func(context.Context) {
 		plan, err := eng.Inline(ctx, req, scope)
 		a.post(func() {

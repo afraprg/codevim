@@ -16,6 +16,7 @@ type DeletePlan struct {
 	Name   string
 	Usages []Location // uses the deletion would leave without a declaration
 	Also   []string   // what goes with it: the methods of a type, a parameter's arguments
+	Approx bool       // the usages are text matches, not resolved names
 	EditPlan
 }
 

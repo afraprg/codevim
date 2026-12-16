@@ -12,8 +12,9 @@ import (
 // Extract Method, like GoLand's Ctrl+Alt+M: the selected statements or
 // expression become a new function (a method when they use the receiver),
 // declared after the enclosing one, and the selection becomes a call to it.
-// The Go engine works out the parameters and results and type-checks the
-// result; problems are shown before anything changes. Without a selection
+// The engine works out the parameters and results (Go's type checker for
+// Go, the code's text for other languages); problems are shown before
+// anything changes. Without a selection
 // the caret's line is extracted.
 
 func (a *App) extractMethod() {
@@ -22,8 +23,8 @@ func (a *App) extractMethod() {
 	if t == nil {
 		return
 	}
-	if !a.useGoEngine(t.ds) {
-		a.infof("Extract Method works in saved Go files")
+	eng := a.refactorerFor(t.ds, "Extract Method")
+	if eng == nil {
 		return
 	}
 	v := t.view
@@ -41,7 +42,6 @@ func (a *App) extractMethod() {
 	ds := t.ds
 	req := a.goRequest(navTarget{ds: ds, view: v, off: start})
 	version := ds.doc.Version()
-	eng := a.goEng()
 
 	ctx, seq := a.navStart()
 	a.navBusy(seq, "Reading the selection…")
@@ -58,10 +58,10 @@ func (a *App) extractMethod() {
 			}
 			p := newPrompt("Extract Method", plan.Signature, "extracted", func(name string) error {
 				name = strings.TrimSpace(name)
-				if err := validIdent(name); err != nil {
+				if err := a.checkName(ds, name, false); err != nil {
 					return err
 				}
-				a.runExtract(ds, v, req, start, end, name, version)
+				a.runExtract(eng, ds, v, req, start, end, name, version)
 				return nil
 			})
 			p.input.selAll = true
@@ -72,10 +72,9 @@ func (a *App) extractMethod() {
 
 // runExtract plans the extraction with its name and applies it, asking
 // first when the type checker finds problems.
-func (a *App) runExtract(ds *docState, v *editor.View, req complete.GoRequest, start, end int, name string, version uint64) {
+func (a *App) runExtract(eng refactorer, ds *docState, v *editor.View, req complete.GoRequest, start, end int, name string, version uint64) {
 	ctx, seq := a.navStart()
 	a.navBusy(seq, fmt.Sprintf("Extracting %s…", name))
-	eng := a.goEng()
 	a.goSafe(func(context.Context) {
 		plan, err := eng.Extract(ctx, req, start, end, name)
 		a.post(func() {

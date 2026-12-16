@@ -12,7 +12,9 @@ import (
 // Safe Delete, like GoLand's Alt+Delete: the declaration of the function,
 // method, type, field, variable, constant or parameter at the caret is
 // deleted once nothing uses it; when something does, the usages can be
-// viewed first. Go only.
+// viewed first. Go files are type-checked; in other languages the usages
+// are the name's matches in code (not strings or comments), and the dialog
+// says so.
 
 func (a *App) safeDelete() {
 	a.focusEditorForNav()
@@ -20,8 +22,8 @@ func (a *App) safeDelete() {
 	if t == nil {
 		return
 	}
-	if !a.useGoEngine(t.ds) {
-		a.infof("Safe Delete works in saved Go files")
+	eng := a.refactorerFor(t.ds, "Safe Delete")
+	if eng == nil {
 		return
 	}
 	v, ds := t.view, t.ds
@@ -32,7 +34,6 @@ func (a *App) safeDelete() {
 	off := v.Doc.Buffer().OffsetOf(v.Primary().Pos)
 	req := a.goRequest(navTarget{ds: ds, view: v, off: off})
 	version := ds.doc.Version()
-	eng := a.goEng()
 	ctx, seq := a.navStart()
 	a.navBusy(seq, "Looking for usages…")
 	a.goSafe(func(context.Context) {
@@ -96,12 +97,20 @@ func (a *App) askSafeDelete(ds *docState, v *editor.View, plan complete.DeletePl
 			them = "it"
 		}
 		// The type check's errors would only repeat the usages.
+		places := plural(len(plan.Usages), "place", "places")
+		if plan.Approx {
+			places += " (found by name, so some may be other things called " + plan.Name + ")"
+		}
 		msg := fmt.Sprintf("%s is used in %s. Deleting it%s would leave %s without a declaration.",
-			upperFirst(what), plural(len(plan.Usages), "place", "places"), with, them)
+			upperFirst(what), places, with, them)
 		a.openDialog(newConfirm(title, msg, []string{"View Usages", "Delete Anyway", "Cancel"}, 0, func(choice int) {
 			switch choice {
 			case 0:
-				a.locationsDialog("Usages of "+plan.Name, plan.Name, plan.Usages, "usage")
+				title := "Usages of " + plan.Name
+				if plan.Approx {
+					title += " (text matches)"
+				}
+				a.locationsDialog(title, plan.Name, plan.Usages, "usage")
 			case 1:
 				apply(0)
 			}

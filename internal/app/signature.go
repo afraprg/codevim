@@ -13,7 +13,9 @@ import (
 
 // Change Signature, like GoLand's Ctrl+F6: a dialog to rename the function
 // or method at the caret and add, remove, reorder, rename or retype its
-// parameters and change its results; every call is updated. Go only.
+// parameters and change its results; every call is updated. Go files are
+// type-checked; other languages are read from their text (and, when they
+// have no types, the dialog has no type column).
 
 func (a *App) changeSignature() {
 	a.focusEditorForNav()
@@ -21,8 +23,8 @@ func (a *App) changeSignature() {
 	if t == nil {
 		return
 	}
-	if !a.useGoEngine(t.ds) {
-		a.infof("Change Signature works in saved Go files")
+	eng := a.refactorerFor(t.ds, "Change Signature")
+	if eng == nil {
 		return
 	}
 	v, ds := t.view, t.ds
@@ -33,7 +35,6 @@ func (a *App) changeSignature() {
 	off := v.Doc.Buffer().OffsetOf(v.Primary().Pos)
 	req := a.goRequest(navTarget{ds: ds, view: v, off: off})
 	version := ds.doc.Version()
-	eng := a.goEng()
 	ctx, seq := a.navStart()
 	a.navBusy(seq, "Reading the signature…")
 	a.goSafe(func(context.Context) {
@@ -48,17 +49,16 @@ func (a *App) changeSignature() {
 				a.errorf("Cannot change the signature: %v", err)
 			case ds.doc.Version() == version:
 				d := newSigDialog(info)
-				d.onSubmit = func(ch complete.SigChange) { a.runChangeSignature(ds, v, req, d, ch, version) }
+				d.onSubmit = func(ch complete.SigChange) { a.runChangeSignature(eng, ds, v, req, d, ch, version) }
 				a.openDialog(d)
 			}
 		})
 	})
 }
 
-func (a *App) runChangeSignature(ds *docState, v *editor.View, req complete.GoRequest, d *sigDialog, ch complete.SigChange, version uint64) {
+func (a *App) runChangeSignature(eng refactorer, ds *docState, v *editor.View, req complete.GoRequest, d *sigDialog, ch complete.SigChange, version uint64) {
 	ctx, seq := a.navStart()
 	a.navBusy(seq, "Changing the signature…")
-	eng := a.goEng()
 	a.goSafe(func(context.Context) {
 		plan, err := eng.ChangeSignature(ctx, req, ch)
 		a.post(func() {
@@ -185,10 +185,16 @@ func (d *sigDialog) field() *textField {
 func (d *sigDialog) stops() [][3]int {
 	out := [][3]int{{0, 0, 0}}
 	for i, r := range d.rows {
-		out = append(out, [3]int{1, i, 0}, [3]int{1, i, 1})
+		out = append(out, [3]int{1, i, 0})
+		if !d.info.Untyped {
+			out = append(out, [3]int{1, i, 1})
+		}
 		if r.from < 0 {
 			out = append(out, [3]int{1, i, 2})
 		}
+	}
+	if d.info.Untyped {
+		return out
 	}
 	return append(out, [3]int{2, 0, 0})
 }
@@ -210,7 +216,7 @@ func (d *sigDialog) vertical(step int) {
 	case d.focus == 0 && step > 0:
 		if len(d.rows) > 0 {
 			d.focus, d.row, d.col = 1, 0, 0
-		} else {
+		} else if !d.info.Untyped {
 			d.focus = 2
 		}
 	case d.focus == 2 && step < 0:
@@ -225,10 +231,16 @@ func (d *sigDialog) vertical(step int) {
 		case d.row < 0:
 			d.focus, d.row = 0, 0
 		case d.row >= len(d.rows):
-			d.focus, d.row = 2, len(d.rows)-1
+			d.row = len(d.rows) - 1
+			if !d.info.Untyped {
+				d.focus = 2
+			}
 		}
 		if d.focus == 1 && d.col == 2 && d.rows[d.row].from >= 0 {
 			d.col = 1
+			if d.info.Untyped {
+				d.col = 0
+			}
 		}
 	}
 }
@@ -323,7 +335,11 @@ func (d *sigDialog) draw(a *App) {
 	dw := min(88, w-4)
 	inner := dw - 4
 	rowsH := max(1, len(d.rows))
+	typed := !d.info.Untyped
 	dh := 11 + rowsH
+	if !typed {
+		dh -= 2
+	}
 	if d.err != "" {
 		dh++
 	}
@@ -358,13 +374,19 @@ func (d *sigDialog) draw(a *App) {
 	// The parameters.
 	nameW := max(10, inner*3/10)
 	typeW := max(10, inner*4/10)
-	defW := inner - 2 - nameW - typeW - 2
+	if !typed {
+		nameW, typeW = max(10, inner/2), -1
+	}
+	defX := x + 2 + 2 + nameW + 1 + typeW + 1
+	defW := x + 2 + inner - defX
 	cx := x + 2
 	a.drawText(cx, cy, inner, "Parameters", a.st.get("dialog.title"))
 	cy++
 	a.drawText(cx+2, cy, nameW, "Name", dim)
-	a.drawText(cx+2+nameW+1, cy, typeW, "Type", dim)
-	a.drawText(cx+2+nameW+1+typeW+1, cy, defW, "Default value", dim)
+	if typed {
+		a.drawText(cx+2+nameW+1, cy, typeW, "Type", dim)
+	}
+	a.drawText(defX, cy, defW, "Default value", dim)
 	cy++
 	if len(d.rows) == 0 {
 		a.drawText(cx+2, cy, inner-2, "No parameters · Ctrl+N adds one", dim)
@@ -376,22 +398,29 @@ func (d *sigDialog) draw(a *App) {
 			a.drawText(cx, cy, 1, "▎", a.st.get("dialog.key"))
 		}
 		field(&r.name, cx+2, cy, nameW, sel && d.col == 0, "name", sigHit{focus: 1, row: i, c: 0})
-		field(&r.typ, cx+2+nameW+1, cy, typeW, sel && d.col == 1, "type", sigHit{focus: 1, row: i, c: 1})
+		if typed {
+			field(&r.typ, cx+2+nameW+1, cy, typeW, sel && d.col == 1, "type", sigHit{focus: 1, row: i, c: 1})
+		}
 		if r.from < 0 {
-			field(&r.def, cx+2+nameW+1+typeW+1, cy, defW, sel && d.col == 2, "for the calls", sigHit{focus: 1, row: i, c: 2})
+			field(&r.def, defX, cy, defW, sel && d.col == 2, "for the calls", sigHit{focus: 1, row: i, c: 2})
 		} else {
-			a.drawText(cx+2+nameW+1+typeW+1, cy, defW, "—", dim)
+			a.drawText(defX, cy, defW, "—", dim)
 		}
 		cy++
 	}
 	cy++
-	a.drawText(x+2, cy, labelW, "Results", bg)
-	field(&d.results, x+2+labelW, cy, inner-labelW, d.focus == 2, "none", sigHit{focus: 2})
-	cy += 2
+	if typed {
+		a.drawText(x+2, cy, labelW, "Results", bg)
+		field(&d.results, x+2+labelW, cy, inner-labelW, d.focus == 2, "none", sigHit{focus: 2})
+		cy += 2
+	}
 
 	// What it will be.
 	ch := d.change()
 	sig := complete.SigText(d.info.Recv, ch.Name, ch.Params, strings.TrimSpace(ch.Results))
+	if d.info.Format != nil {
+		sig = d.info.Format(ch.Name, ch.Params, strings.TrimSpace(ch.Results))
+	}
 	a.drawText(x+2, cy, inner, truncate(sig, inner), a.st.get("dialog.key"))
 	cy++
 	if d.err != "" {

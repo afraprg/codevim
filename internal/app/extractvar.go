@@ -12,7 +12,8 @@ import (
 // Extract Variable, like GoLand's Ctrl+Alt+V: the selected expression (or
 // one chosen from those around the caret) gets a variable declared before
 // its statement, used in its place, and in place of identical occurrences
-// further on when the user asks and it is safe. Go only.
+// further on when the user asks and it is safe. Go files are type-checked;
+// other languages are read from their text.
 
 func (a *App) extractVariable() {
 	a.focusEditorForNav()
@@ -20,8 +21,8 @@ func (a *App) extractVariable() {
 	if t == nil {
 		return
 	}
-	if !a.useGoEngine(t.ds) {
-		a.infof("Extract Variable works in saved Go files")
+	eng := a.refactorerFor(t.ds, "Extract Variable")
+	if eng == nil {
 		return
 	}
 	v := t.view
@@ -33,7 +34,7 @@ func (a *App) extractVariable() {
 	buf := v.Doc.Buffer()
 	if v.Primary().HasSelection() {
 		s, e := v.Primary().Range()
-		a.extractVariableAt(ds, v, buf.OffsetOf(s), buf.OffsetOf(e))
+		a.extractVariableAt(eng, ds, v, buf.OffsetOf(s), buf.OffsetOf(e))
 		return
 	}
 
@@ -42,7 +43,6 @@ func (a *App) extractVariable() {
 	off := buf.OffsetOf(caret)
 	req := a.goRequest(navTarget{ds: ds, view: v, off: off})
 	version := ds.doc.Version()
-	eng := a.goEng()
 	ctx, seq := a.navStart()
 	a.navBusy(seq, "Reading the code…")
 	a.goSafe(func(context.Context) {
@@ -57,9 +57,9 @@ func (a *App) extractVariable() {
 				a.errorf("Cannot extract a variable: %v", err)
 			case ds.doc.Version() != version:
 			case len(choices) == 1:
-				a.extractVariableAt(ds, v, choices[0].Start, choices[0].End)
+				a.extractVariableAt(eng, ds, v, choices[0].Start, choices[0].End)
 			default:
-				a.chooseExpression(ds, v, caret, choices)
+				a.chooseExpression(eng, ds, v, caret, choices)
 			}
 		})
 	})
@@ -67,7 +67,7 @@ func (a *App) extractVariable() {
 
 // chooseExpression lists the expressions around the caret, innermost
 // first; the one selected in the list is selected in the editor too.
-func (a *App) chooseExpression(ds *docState, v *editor.View, caret editor.Pos, choices []complete.ExprChoice) {
+func (a *App) chooseExpression(eng refactorer, ds *docState, v *editor.View, caret editor.Pos, choices []complete.ExprChoice) {
 	buf := v.Doc.Buffer()
 	items := make([]listItem, len(choices))
 	for i, c := range choices {
@@ -83,7 +83,7 @@ func (a *App) chooseExpression(ds *docState, v *editor.View, caret editor.Pos, c
 	d.onSelect = func(d *listDialog, it listItem) { show(it.data.(complete.ExprChoice)) }
 	d.onAccept = func(d *listDialog, it listItem) {
 		c := it.data.(complete.ExprChoice)
-		a.extractVariableAt(ds, v, c.Start, c.End)
+		a.extractVariableAt(eng, ds, v, c.Start, c.End)
 	}
 	d.onCancel = func(d *listDialog) { v.SetCursor(caret) }
 	show(choices[0])
@@ -92,10 +92,9 @@ func (a *App) chooseExpression(ds *docState, v *editor.View, caret editor.Pos, c
 
 // extractVariableAt asks whether to replace every occurrence (when there
 // are several), then for the name, then extracts.
-func (a *App) extractVariableAt(ds *docState, v *editor.View, start, end int) {
+func (a *App) extractVariableAt(eng refactorer, ds *docState, v *editor.View, start, end int) {
 	req := a.goRequest(navTarget{ds: ds, view: v, off: start})
 	version := ds.doc.Version()
-	eng := a.goEng()
 	expr := strings.Join(strings.Fields(req.Src[start:end]), " ")
 	if len(expr) > 40 {
 		expr = expr[:37] + "…"
@@ -119,10 +118,10 @@ func (a *App) extractVariableAt(ds *docState, v *editor.View, start, end int) {
 			ask := func(all bool) {
 				p := newPrompt("Extract Variable", "Name for "+expr+":", plan.Name, func(name string) error {
 					name = strings.TrimSpace(name)
-					if err := validIdent(name); err != nil {
+					if err := a.checkName(ds, name, true); err != nil {
 						return err
 					}
-					a.runExtractVariable(ds, v, req, start, end, name, all, version)
+					a.runExtractVariable(eng, ds, v, req, start, end, name, all, version)
 					return nil
 				})
 				p.input.selAll = true
@@ -143,10 +142,9 @@ func (a *App) extractVariableAt(ds *docState, v *editor.View, start, end int) {
 	})
 }
 
-func (a *App) runExtractVariable(ds *docState, v *editor.View, req complete.GoRequest, start, end int, name string, all bool, version uint64) {
+func (a *App) runExtractVariable(eng refactorer, ds *docState, v *editor.View, req complete.GoRequest, start, end int, name string, all bool, version uint64) {
 	ctx, seq := a.navStart()
 	a.navBusy(seq, fmt.Sprintf("Extracting %s…", name))
-	eng := a.goEng()
 	a.goSafe(func(context.Context) {
 		plan, err := eng.ExtractVariable(ctx, req, start, end, name, all)
 		a.post(func() {

@@ -29,6 +29,10 @@ type SigInfo struct {
 	Results string // as written: "", "int" or "(int, error)"
 	Calls   int    // calls to update
 	Values  int    // other uses, such as passing it as a value
+	// Format writes a signature as the language does; nil for Go.
+	Format func(name string, ps []SigParam, results string) string
+	// Typed says whether parameters have types (and Results is used).
+	Untyped bool
 }
 
 // SigChange is how a signature should become.

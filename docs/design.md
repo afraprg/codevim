@@ -39,6 +39,8 @@ internal/search      Fuzzy matcher, project file listing, concurrent project tex
 internal/clipboard   System clipboard with fallbacks
 internal/session     Per-project session and recent-files persistence
 internal/termpanel   PTY-backed terminal emulator panel
+internal/complete    Go code intelligence (go/types): suggestions, navigation and the Go refactorings
+internal/textref     The refactorings for other languages, read from their syntax
 internal/app         The tcell application: event loop, command registry, layout/splits, tabs, explorer,
                      dialogs, find bar, command palette, rendering
 ```
@@ -338,7 +340,7 @@ undoes it everywhere (skipping files changed since), and redo redoes it.
 
 ## Safe Delete
 
-Go only. The name's uses are found and the packages checked as for
+In Go (other languages: see below). The name's uses are found and the packages checked as for
 Inline. What is removed depends on the declaration: a function or method
 (with the comment lines above it and a blank line), a type (its spec, or
 its whole declaration, and every method whose receiver names it, in any
@@ -361,7 +363,7 @@ usages to explain them. Imports only the deleted code used are removed.
 
 ## Change Signature
 
-Go only, for functions and methods with source in the module (not
+In Go (other languages: see below), for functions and methods with source in the module (not
 interface methods or generic functions). The declaration and its uses
 are found and checked as for Inline. Parameters are listed one per name
 with their type as written; each keeps the index it had (`From`), new
@@ -384,7 +386,7 @@ gofmt-formatted when the file was, and applied as Inline's edits are.
 
 ## Inline
 
-Go only. The name at the caret is resolved and its uses found as for Find
+In Go (other languages: see below). The name at the caret is resolved and its uses found as for Find
 Usages; the packages they are in are type-checked again together (with
 the declaring package), and the edits are made on those checks.
 
@@ -435,7 +437,7 @@ files on disk; a Ctrl+Z in a document undoes all of them.
 
 ## Extract Variable
 
-Go only. The selection must be exactly one expression with a single value
+In Go (other languages: see below). The selection must be exactly one expression with a single value
 (not a type, `nil`, a builtin, an assignment target, an address operand, a
 call's function or a struct literal's field name). The declaration goes
 before the innermost statement of a block that contains it, so the
@@ -460,7 +462,7 @@ are shown before anything changes.
 
 ## Extract Method
 
-Go only. The selection is trimmed and must be a run of whole statements of
+In Go (other languages: see below). The selection is trimmed and must be a run of whole statements of
 one block (or case clause), or exactly one expression that isn't assigned
 to or addressed. Within the enclosing function's type-checked body:
 
@@ -482,6 +484,53 @@ Types are written with the file's import names. The function is formatted
 with `go/format`, added after the enclosing declaration, and the package is
 type-checked before and after; new errors (a type from a package the file
 doesn't import, say) are shown before anything changes.
+
+## Refactoring other languages
+
+Extract Variable, Extract Method, Inline, Change Signature and Safe Delete
+work the same way in JavaScript (and JSX), TypeScript (and TSX), Python,
+Ruby, Java, Kotlin, Swift, Rust, C, C++, C#, PHP, Lua, Dart, Scala and
+Groovy, through `internal/textref`. Both engines take the same requests
+and return the same plans (`app.refactorer`), so the commands, dialogs,
+previews and multi-file undo are shared. There is no language server: the
+engine reads the code itself.
+
+* **Profiles.** Each language has a profile: how blocks are written
+  (braces, indentation, or `end`), whether statements end with `;`, how a
+  parameter is written (`name`, `name: Type` or `Type name`), how a
+  variable is declared, the receiver (`this`, `self`), the keywords, how
+  several values are returned, and naming style.
+* **Scanning.** Chroma's tokens mark strings and comments, so code inside
+  them is never touched (Ruby heredocs are joined into one string, keeping
+  `#{...}` as code). The rest is split into tokens, then blocks (functions,
+  classes, control blocks) and statements, which follow continuation lines,
+  chained calls, `} else {` and Ruby's `return if x` modifiers.
+* **Expressions** are parsed with each language's operator precedence, so
+  inlined values get parentheses only where they need them, and Extract
+  Variable offers the expressions around the caret innermost first. A loop
+  variable (`x in xs`), a destructured name, a call's argument list or part
+  of an interpolated string is never offered.
+* **Names and calls** are found by name across files of the same language
+  family (JS and TS, C and C++), skipping strings, comments, member names
+  of other objects, object keys and parameters. A method's calls are those
+  through `this`/`self` in its class and through other objects anywhere,
+  so the dialogs say the usages are text matches.
+* **Checks** refuse what can't be done safely rather than guess: a return,
+  `break` or `yield` the extracted code can't keep, a getter or setter, a
+  value that makes a new list or object inlined twice, a recursive
+  function or one with early returns, a parameter order the language
+  forbids (`**kwargs`, a rest parameter, Ruby's `&block` and keywords). What
+  might be wrong is listed before the change: a guessed type, calls in a
+  value that would run more often, a name that changes after the
+  declaration.
+* **Results** follow the file's own style: its indent, `;` or
+  not (a line starting with `(` or `[` gets a `;` in JavaScript without
+  semicolons), `pass` where Python would leave a block empty.
+
+`internal/textref/samples_test.go` checks the engine against real code: set
+`SAMPLES` to a folder of source files and it runs every refactoring all over
+each file, then has `python3`, `node` and `ruby` parse the results. On
+projects from Homebrew and npm, 1,584 refactorings left 9 that didn't parse.
 
 ## Extensibility
 
