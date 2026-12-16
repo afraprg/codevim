@@ -272,6 +272,7 @@ func registerCommands(a *App) {
 	add("nav.usages", "Navigate", "Find Usages", func(a *App) { a.focusEditorForNav(); a.findUsages() })
 	add("refactor.rename", "Refactor", "Rename…", func(a *App) { a.renameSymbol() })
 	add("refactor.extractMethod", "Refactor", "Extract Method…", func(a *App) { a.extractMethod() })
+	add("refactor.extractVariable", "Refactor", "Extract Variable…", func(a *App) { a.extractVariable() })
 	add("nav.back", "Navigate", "Back", func(a *App) { a.navigate(-1) })
 	add("nav.forward", "Navigate", "Forward", func(a *App) { a.navigate(1) })
 

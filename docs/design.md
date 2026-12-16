@@ -336,6 +336,31 @@ document's version after it and each file's content before and after, so
 that undo in any of the documents, while its last change is the rename,
 undoes it everywhere (skipping files changed since), and redo redoes it.
 
+## Extract Variable
+
+Go only. The selection must be exactly one expression with a single value
+(not a type, `nil`, a builtin, an assignment target, an address operand, a
+call's function or a struct literal's field name). The declaration goes
+before the innermost statement of a block that contains it, so the
+expression is refused when that would change how often or whether it is
+evaluated: a `for` condition or post statement, the right operand of `&&`
+or `||`, an `else if`, a `case` expression, a select case, a type switch
+guard; also when it uses a name declared earlier in the same statement.
+
+Other occurrences are those with the same `types.ExprString` whose names
+resolve to the same objects, from the statement to the end of its block,
+outside function literals, before the first statement that changes one of
+the expression's variables (assignment, `++`, `&`, a range variable, a
+method call). Expressions with calls (other than conversions, `len` and
+`cap`), receives or function literals only ever replace the one selected.
+
+Names come from the expression (a call's function without `Get`, `New`,
+`To`…; a selector's field; an indexed plural's singular), else the type
+(`err`, `s`, `n`, `ok`, a named type's name), numbered when taken. A name
+already declared in the block is refused; the result is type-checked, and
+new errors or later uses of the name that would now mean the new variable
+are shown before anything changes.
+
 ## Extract Method
 
 Go only. The selection is trimmed and must be a run of whole statements of

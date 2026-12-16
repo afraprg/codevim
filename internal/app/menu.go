@@ -390,6 +390,7 @@ func (a *App) editorMenu() []menuItem {
 		{label: "Go to Declaration", cmd: "nav.declaration"},
 		{label: "Find Usages", cmd: "nav.usages"},
 		{label: "Rename…", cmd: "refactor.rename"},
+		{label: "Extract Variable…", cmd: "refactor.extractVariable"},
 		{label: "Extract Method…", cmd: "refactor.extractMethod"},
 		menuSep(),
 		{label: "Select All", cmd: "edit.selectAll"},

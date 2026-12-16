@@ -113,20 +113,24 @@ func (a *App) runExtract(ds *docState, v *editor.View, req complete.GoRequest, s
 // applyExtract makes the plan's edits as one undo step and puts the caret
 // on the call.
 func (a *App) applyExtract(ds *docState, v *editor.View, plan complete.ExtractPlan, name string) {
+	a.applyEdits(ds, v, plan.Edits, plan.CallAt)
+	a.infof("Extracted %s · %s undoes it", name, a.keyHint("edit.undo"))
+}
+
+// applyEdits makes edits (offsets in the document's text, in order) as one
+// undo step and puts the caret at caretAt, an offset in the edited text.
+func (a *App) applyEdits(ds *docState, v *editor.View, edits []complete.TextEdit, caretAt int) {
 	doc := ds.doc
 	buf := doc.Buffer()
 	doc.SealUndo()
 	doc.Begin(editor.KindOther, append([]editor.Cursor(nil), v.Cursors...))
-	for i := len(plan.Edits) - 1; i >= 0; i-- {
-		ed := plan.Edits[i]
+	for i := len(edits) - 1; i >= 0; i-- {
+		ed := edits[i]
 		doc.Replace(buf.PosOf(ed.Start), buf.PosOf(ed.End), ed.New)
 	}
-	call := buf.PosOf(plan.CallAt)
-	v.SetCursor(call)
+	caret := buf.PosOf(caretAt)
+	v.SetCursor(caret)
 	doc.End(append([]editor.Cursor(nil), v.Cursors...))
 	doc.SealUndo()
-	if t := a.activeTab(); t != nil && t.view == v {
-		v.CenterOn(call)
-	}
-	a.infof("Extracted %s · %s undoes it", name, a.keyHint("edit.undo"))
+	v.CenterOn(caret)
 }

@@ -500,3 +500,135 @@ func g() int {
 		}
 	}
 }
+
+func TestGoExtractVariable(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("needs the go command")
+	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/m\n\ngo 1.22\n"), 0o644)
+	path := filepath.Join(dir, "h.go")
+	src := `package main
+
+import (
+	"net/http"
+	"strings"
+)
+
+func handle(r *http.Request, items []string) int {
+	name := strings.ToUpper(r.URL.Path)
+	if len(items) > 0 && items[0] == name {
+		return len(items) * 2
+	}
+	total := len(items) * 2
+	for i := 0; i < len(items); i++ {
+		total += i
+	}
+	if v := total + 1; v > 3 {
+		total = v * 2
+	}
+	if total > 0 {
+		println(total * 3)
+		println(name)
+	}
+	return total + len(items)*2
+}
+`
+	os.WriteFile(path, []byte(src), 0o644)
+	e := NewGoEngine()
+	req := GoRequest{Filename: path, Src: src}
+	at := func(s string, n int) (int, int) {
+		i := -1
+		for ; n >= 0; n-- {
+			i += 1 + strings.Index(src[i+1:], s)
+		}
+		return i, i + len(s)
+	}
+	apply := func(p VariablePlan) string {
+		out := src
+		for i := len(p.Edits) - 1; i >= 0; i-- {
+			ed := p.Edits[i]
+			out = out[:ed.Start] + ed.New + out[ed.End:]
+		}
+		return out
+	}
+
+	for _, c := range []struct {
+		expr string
+		n    int
+		name string
+		occ  int
+	}{
+		{"strings.ToUpper(r.URL.Path)", 0, "upper", 1},
+		{"r.URL.Path", 0, "path", 1},
+		{"r.URL", 0, "url", 1},
+		{"len(items) * 2", 1, "n", 2},
+		{"len(items) * 2", 0, "n", 1}, // in the if's block only
+	} {
+		s, end := at(c.expr, c.n)
+		p, err := e.ExtractVariable(context.Background(), req, s, end, "", false)
+		if err != nil || p.Name != c.name || p.Occurrences != c.occ {
+			t.Errorf("%s #%d: name %q, %d occurrences, %v; want %q, %d", c.expr, c.n, p.Name, p.Occurrences, err, c.name, c.occ)
+		}
+	}
+
+	// All occurrences.
+	s, end := at("len(items) * 2", 1)
+	p, err := e.ExtractVariable(context.Background(), req, s, end, "double", true)
+	if err != nil || len(p.Problems) > 0 {
+		t.Fatalf("double: %v %v", err, p.Problems)
+	}
+	out := apply(p)
+	for _, w := range []string{"\tdouble := len(items) * 2\n\ttotal := double\n", "return total + double\n"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("all occurrences: lacks %q:\n%s", w, out)
+		}
+	}
+	if !strings.HasPrefix(out[p.DeclAt:], "double :=") {
+		t.Errorf("DeclAt points at %q", out[p.DeclAt:p.DeclAt+10])
+	}
+	// This one only.
+	p, _ = e.ExtractVariable(context.Background(), req, s, end, "double", false)
+	if out := apply(p); !strings.Contains(out, "return total + len(items)*2") {
+		t.Errorf("one occurrence replaced more:\n%s", out)
+	}
+
+	// Refused, with the reason.
+	for _, c := range []struct {
+		expr string
+		n    int
+		name string
+		err  string
+	}{
+		{"len(items)", 3, "x", "every iteration"},
+		{"items[0] == name", 0, "x", "left side of &&"},
+		{"v > 3", 0, "x", "uses v, declared in the same statement"},
+		{"r.URL.Path", 0, "name", "already declared in this block"},
+		{"Path", 0, "x", "whole selector"},
+		{"strings.ToUpper", 0, "x", "whole call"},
+		{"total += i", 0, "x", "select a whole expression"},
+	} {
+		s, end := at(c.expr, c.n)
+		_, err := e.ExtractVariable(context.Background(), req, s, end, c.name, false)
+		if err == nil || !strings.Contains(err.Error(), c.err) {
+			t.Errorf("%s: %v, want %q", c.expr, err, c.err)
+		}
+	}
+	// A name that captures a later use.
+	s, end = at("total * 3", 0)
+	p, err = e.ExtractVariable(context.Background(), req, s, end, "name", false)
+	if err != nil || !strings.Contains(strings.Join(p.Problems, "\n"), "this name would refer to the new variable") {
+		t.Errorf("capture: %v %q", err, p.Problems)
+	}
+
+	// The choices around the caret.
+	off := strings.Index(src, "Path)") + 1
+	cs, err := e.Expressions(context.Background(), req, off)
+	var texts []string
+	for _, c := range cs {
+		texts = append(texts, c.Text)
+	}
+	if err != nil || strings.Join(texts, " | ") != "r.URL.Path | strings.ToUpper(r.URL.Path)" {
+		t.Errorf("choices %q %v", texts, err)
+	}
+}

@@ -153,6 +153,7 @@ false` stops it opening by itself.
 | Find usages | Alt+F7, Shift+F12 | Alt+F7, Shift+F12 | Ctrl+K Shift+G |
 | Back / forward | Ctrl+Alt+← / → | Cmd+[ / Cmd+], Ctrl+Alt+← / → | Ctrl+K P / Ctrl+K Shift+P |
 | Rename the symbol at the caret | Shift+F6, F2 | Shift+F6, F2 | Ctrl+K Shift+R |
+| Extract variable (Go) | Ctrl+Alt+V | Cmd+Alt+V, Ctrl+Alt+V | Ctrl+K Shift+V |
 | Extract method (Go) | Ctrl+Alt+M | Cmd+Alt+M, Ctrl+Alt+M | Ctrl+K Shift+M |
 
 Back and forward move through the places you jumped from: declarations,
@@ -169,6 +170,17 @@ renames the ticked ones. Open files are changed in the editor (save them as
 usual); other files are rewritten on disk. **Ctrl+Z** in any changed file
 undoes the rename in all of them, and **Ctrl+Shift+Z** redoes it. Shift+F6
 with no name at the caret renames the file instead.
+
+Extract Variable takes the selected expression; without a selection it
+lists the expressions around the caret, innermost first, and selects each
+in the editor as you move through the list. When the same expression
+occurs again further down the block, it asks whether to replace all of
+them or only this one. Then it suggests a name (`upper` for
+`strings.ToUpper(s)`, `path` for `r.URL.Path`, `err` for an error); Enter
+declares `name := expression` before the statement and uses it. One
+Ctrl+Z undoes it. An expression that isn't always evaluated there (a loop
+condition, the right side of `&&` or `||`, an `else if` or `case`) is
+refused.
 
 Extract Method takes the selected statements or expression (the caret's
 line without a selection) and shows the new function's signature; type its
