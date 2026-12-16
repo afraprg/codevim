@@ -207,6 +207,9 @@ func (a *App) drawTabs(p *pane, focused bool) {
 	labels := make([]string, len(p.tabs))
 	for i, t := range p.tabs {
 		labels[i] = " " + truncate(a.tabLabel(t), 28) + " "
+		if t.ds.deleted {
+			labels[i] = " " + truncate(a.tabLabel(t), 28) + " (deleted) "
+		}
 		widths[i] = textWidth(labels[i]) + 2 // marker + gap
 	}
 	// Keep the active tab visible.
@@ -241,6 +244,9 @@ func (a *App) drawTabs(p *pane, focused bool) {
 			} else {
 				st = a.st.get("tabs.activeUnfocused")
 			}
+		}
+		if t.ds.deleted {
+			st = a.st.layer(st, "tabs.deleted")
 		}
 		start := x
 		x += a.drawText(x, r.y, r.x+r.w-x, labels[i], st)
@@ -837,6 +843,8 @@ func (a *App) drawStatus() {
 		label = " " + a.relPath(t.ds.doc.Path)
 		if t.ds.doc.Path == "" {
 			label = " " + t.ds.doc.DisplayName()
+		} else if t.ds.deleted {
+			label += " (deleted on disk)"
 		}
 	} else {
 		label = " " + a.relPath(a.root)

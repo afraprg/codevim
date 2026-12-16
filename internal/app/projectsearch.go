@@ -53,6 +53,7 @@ func (a *App) projectSearchIn(dir string) {
 	d.input.selAll = true
 
 	var hits []search.Hit
+	a.refreshFiles() // for files added outside CodeVim since the last listing
 	d.onQuery = func(d *listDialog, q string) {
 		ps.query = q
 		if ps.cancel != nil {

@@ -144,12 +144,26 @@ state; it posts a closure event (`app.post(func())`) that runs on the loop.
 Each job has a context; replacing or closing its owner cancels it. Redraws are
 coalesced: the loop only draws when no other event is pending, so pastes and
 key repeats don't render every intermediate state. When idle the process blocks
-in `PollEvent` and uses no CPU.
+in `PollEvent`, waking once a second for the disk check below.
 
 The terminal is restored on normal exit, on panics (recovered in `App.Run`,
-which writes modified buffers to `<file>.codevim-recovered`, calls
-`screen.Fini()` and returns the stack to `main`), and on SIGTERM/SIGHUP/SIGINT
-(same recovery files, no prompts). End-to-end tests run the real binary in a
+which calls `screen.Fini()` first, then writes modified buffers to
+`<file>.codevim-recovered` and the stack to `crash.log` in the state folder,
+and returns it to `main`), and on SIGTERM/SIGHUP/SIGINT (same recovery files,
+no prompts).
+
+**Changes on disk.** Other programs (a shell, git, a formatter) change the
+project too. Once a second the loop reads again, in the background, every
+folder the explorer has loaded, and compares a signature of its entries
+(names and kinds) with the one stored when the tree read it; any difference
+refreshes the tree, the file list and git status. Polling costs a directory
+read per loaded folder and needs no OS watch handles (kqueue needs one per
+file). Open files are checked on the loop: a missing file marks its tab
+"(deleted)" and keeps the text (saving writes it again), and a file without
+unsaved changes that changed on disk is reloaded. Files with unsaved changes
+are only reconciled when the user switches to them or back to CodeVim, which
+asks. Switching back to CodeVim also checks at once and lists the whole
+project again, for folders the explorer has not read. End-to-end tests run the real binary in a
 pseudo-terminal and check that the alternate screen is left in each case.
 
 ## Keyboard
@@ -175,8 +189,10 @@ every decoded key.
 ## Search
 
 * **Quick file search**: the project file list is built once in the background
-  (respecting `.gitignore`, hidden-file and exclude settings) and refreshed on
-  explorer refresh/create/delete. Matching is an fzf-style subsequence scorer:
+  (respecting `.gitignore`, hidden-file and exclude settings) and listed again
+  in the background on any change seen on disk, when Search Files or project
+  search opens, and when CodeVim gets focus back; the old list serves until
+  the new one is ready. Matching is an fzf-style subsequence scorer:
   bonuses for word/path boundaries, camelCase humps, consecutive runs and
   basename hits; recent files get a boost.
 * **In-file search**: literal or regex, case-sensitive/insensitive, whole word;

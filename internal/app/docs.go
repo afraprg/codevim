@@ -21,6 +21,7 @@ type docState struct {
 	refs     int
 	hlDirty  bool
 	lastEdit time.Time
+	deleted  bool // the file is gone from disk; the buffer stays until closed or saved
 
 	words    *complete.WordSet // identifiers, for suggestions in other files
 	wordsVer uint64
@@ -255,7 +256,12 @@ func (a *App) saveDoc(ds *docState, then func()) bool {
 	}
 	a.noteSavedForSuggest(ds.doc.Path)
 	a.infof("Saved %s", a.relPath(ds.doc.Path))
-	a.afterFileSystemChange(false)
+	if ds.deleted {
+		ds.deleted = false
+		a.afterFileSystemChange(true) // the file is back in the tree
+	} else {
+		a.afterFileSystemChange(false)
+	}
 	if then != nil {
 		then()
 	}

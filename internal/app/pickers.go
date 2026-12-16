@@ -110,12 +110,15 @@ func (a *App) fileSearch() {
 	}
 	d.refresh()
 	a.openDialog(d)
-	if !a.filesLoaded {
-		a.loadFiles(func() {
-			if a.dialog == d {
-				d.refresh()
-			}
-		})
+	a.onFilesListed = func() {
+		if a.dialog == d {
+			d.refresh()
+		}
+	}
+	if a.filesLoaded {
+		a.refreshFiles() // for files added outside CodeVim since the last listing
+	} else {
+		a.loadFiles(nil)
 	}
 }
 

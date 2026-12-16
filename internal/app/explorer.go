@@ -473,8 +473,7 @@ func (a *App) afterFileSystemChange(treeChanged bool) {
 			a.explorer.sel = i
 			a.explorer.clamp()
 		}
-		a.filesLoaded = false
-		a.loadFiles(nil)
+		a.refreshFiles()
 	}
 	a.refreshGit()
 }
@@ -494,9 +493,9 @@ func (a *App) refreshGit() {
 }
 
 // loadFiles builds the project file list in the background; then is called
-// on the UI goroutine when it is ready.
+// on the UI goroutine when it is ready, after a listing that is running.
 func (a *App) loadFiles(then func()) {
-	if a.filesLoaded {
+	if a.filesLoaded && !a.filesLoading {
 		if then != nil {
 			then()
 		}
@@ -505,7 +504,25 @@ func (a *App) loadFiles(then func()) {
 	if then != nil {
 		a.filesWaiters = append(a.filesWaiters, then)
 	}
+	if !a.filesLoading {
+		a.listFiles()
+	}
+}
+
+// refreshFiles lists the project again in the background, for files added
+// or removed since. The current list stays in use until the new one is ready.
+func (a *App) refreshFiles() {
+	if !a.filesLoaded && !a.filesLoading {
+		return // nothing listed yet: the first use lists it
+	}
+	a.listFiles()
+}
+
+// listFiles starts a listing, or asks for one more when a listing is already
+// running: that one may have read a folder before the change.
+func (a *App) listFiles() {
 	if a.filesLoading {
+		a.filesAgain = true
 		return
 	}
 	a.filesLoading = true
@@ -514,6 +531,11 @@ func (a *App) loadFiles(then func()) {
 		files, err := search.ListFiles(ctx, root, ign, exclude)
 		a.post(func() {
 			a.filesLoading = false
+			if a.filesAgain {
+				a.filesAgain = false
+				a.listFiles()
+				return
+			}
 			if err != nil && len(files) == 0 {
 				a.errorf("Listing project files failed: %v", err)
 			}
@@ -523,6 +545,9 @@ func (a *App) loadFiles(then func()) {
 			a.filesWaiters = nil
 			for _, w := range waiters {
 				w()
+			}
+			if a.onFilesListed != nil {
+				a.onFilesListed()
 			}
 		})
 	})

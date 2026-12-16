@@ -127,7 +127,12 @@ type App struct {
 	files        []string // project files relative to root
 	filesLoaded  bool
 	filesLoading bool
+	filesAgain   bool // list again when the running listing ends
 	filesWaiters []func()
+	// onFilesListed runs after every listing; an open file picker uses it
+	// to show files that appeared since it opened.
+	onFilesListed func()
+	watch         diskWatch
 
 	zen      bool
 	zenSaved [3]bool
@@ -415,6 +420,7 @@ func (a *App) Run() (err error) {
 			err = a.crash(r, debug.Stack())
 		}
 	}()
+	a.startDiskWatch()
 	a.dirty = true
 	for !a.quit {
 		if a.dirty && !a.screen.HasPendingEvent() {
@@ -452,7 +458,12 @@ func (a *App) handleEvent(ev tcell.Event) {
 		}
 	case *tcell.EventFocus:
 		if e.Focused {
+			// Look at once rather than at the next tick, and list the
+			// whole project again: folders the explorer has not read
+			// may have changed too.
+			a.checkDisk()
 			a.checkExternalChanges()
+			a.refreshFiles()
 			a.refreshGit()
 		}
 	}

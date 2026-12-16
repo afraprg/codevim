@@ -3,6 +3,7 @@ package workspace
 import (
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"os"
 	"path/filepath"
 	"sort"
@@ -20,6 +21,9 @@ type Node struct {
 	Parent   *Node
 	Depth    int
 	Err      error
+	// Sig is DirSignature of the entries Load read, so that a later read can
+	// tell whether another program added, removed or renamed anything.
+	Sig uint64
 }
 
 // Tree is a lazily loaded directory tree rooted at the project directory.
@@ -60,6 +64,7 @@ func (t *Tree) Load(n *Node) {
 	entries, err := os.ReadDir(n.Path)
 	n.Loaded = true
 	n.Err = err
+	n.Sig = DirSignature(entries, err)
 	old := map[string]*Node{}
 	for _, c := range n.Children {
 		old[c.Name] = c
@@ -91,6 +96,56 @@ func (t *Tree) Load(n *Node) {
 		}
 		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
 	})
+}
+
+// DirSignature sums up a directory listing: the names and kinds of its
+// entries, all of them, hidden and ignored ones included (which entries
+// show depends on settings, not on the disk). The temporary files of
+// CodeVim's own saves are left out. A listing that failed has signature 0.
+func DirSignature(entries []os.DirEntry, err error) uint64 {
+	if err != nil {
+		return 0
+	}
+	h := fnv.New64a()
+	for _, e := range entries {
+		if strings.Contains(e.Name(), ".codevim-") {
+			continue
+		}
+		h.Write([]byte(e.Name()))
+		kind := byte('f')
+		switch {
+		case e.IsDir():
+			kind = 'd'
+		case e.Type()&os.ModeSymlink != 0:
+			kind = 'l'
+		}
+		h.Write([]byte{0, kind})
+	}
+	return h.Sum64() | 1 // never 0, which means "could not read"
+}
+
+// ReadDirSignature returns DirSignature of the directory as it is now.
+func ReadDirSignature(path string) uint64 {
+	entries, err := os.ReadDir(path)
+	return DirSignature(entries, err)
+}
+
+// LoadedDirs returns the directories the tree has read and their signatures
+// at that time.
+func (t *Tree) LoadedDirs() map[string]uint64 {
+	out := map[string]uint64{}
+	var walk func(n *Node)
+	walk = func(n *Node) {
+		if !n.IsDir || !n.Loaded {
+			return
+		}
+		out[n.Path] = n.Sig
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	walk(t.Root)
+	return out
 }
 
 // Rows returns the nodes currently visible, in display order (root excluded).

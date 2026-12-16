@@ -81,8 +81,8 @@ it's installed), and a command palette for every action.
 the editor, with your own shell and colours. One key moves between them.
 
 **🛟 Hard to lose work.** Saves are atomic and keep file permissions. CodeVim asks before
-closing unsaved files, notices when a file changes on disk, and keeps a recovery copy
-of unsaved changes if it's killed. Your terminal is always restored.
+closing unsaved files, notices files changed, added or deleted by other programs, and
+keeps a recovery copy of unsaved changes if it's killed. Your terminal is always restored.
 
 **🎨 At home in any terminal.** Dark, light and high-contrast themes, or your own. True
 colour, 256 and 16 colours. Copy and paste work over SSH too.
