@@ -43,11 +43,13 @@ lists where the name is used, and you pick one. Alt+F7 lists every usage across 
 Ctrl+Alt+← takes you back. In Go this is exact, from the type checker; in other languages
 it is a smart text search.
 
-**✏️ Rename safely.** Shift+F6 renames the name at the caret everywhere it's used. In Go,
+**✏️ Refactor safely.** Shift+F6 renames the name at the caret everywhere it's used. In Go,
 codevim checks the result before changing anything and warns you if the rename would
 break the build or make a reference point at something else. In other languages you
 review the matches and untick the ones to leave alone. One Ctrl+Z undoes the whole
-rename, in every file.
+rename, in every file. In Go, **Extract Method** (Ctrl+K Shift+M) turns the selected code
+into a function: its parameters, results and the call are worked out for you, and it
+becomes a method when the code uses the receiver.
 
 **⚡ Starts like a command, works like an IDE.** It opens a 10,000-line file and draws it
 in under 7 ms, stays instant in files with 100,000 lines, and uses no CPU while you
@@ -129,6 +131,7 @@ These shortcuts get you most of the way. Everything else is in the command palet
 | Find / replace / find in project | Ctrl+F / Ctrl+R / Ctrl+Shift+F | Cmd+F / Cmd+R / Cmd+Shift+F |
 | Go to declaration / find usages | Ctrl+B, Ctrl+Click / Alt+F7 | Cmd+B, Ctrl+B / Alt+F7 |
 | Rename a symbol | Shift+F6, F2 | Shift+F6, F2 |
+| Extract method (Go) | Ctrl+Alt+M, Ctrl+K Shift+M | Cmd+Alt+M, Ctrl+K Shift+M |
 | Back / forward | Ctrl+Alt+← / → | Cmd+[ / Cmd+], Ctrl+Alt+← / → |
 | Go to line | Ctrl+G | Cmd+L |
 | Save / save all | Ctrl+S / Ctrl+K S | Cmd+S / Ctrl+K S |
@@ -202,9 +205,9 @@ their keywords and the names used in your files and project.
 type checker, so `Close` on a file finds that method and not every `Close`. Other languages
 get a text search for declarations and whole-word uses in files of the same language.
 
-**Can it refactor?** It renames: Shift+F6 on any name. In Go the rename is checked by the
-type checker across the module, like GoLand's. Other refactorings (extract, inline, change
-signature) aren't there.
+**Can it refactor?** It renames (Shift+F6 on any name) and, in Go, extracts a method
+(Ctrl+K Shift+M on a selection). Both are checked by the Go type checker, like GoLand's.
+Other refactorings (inline, change signature, extract variable) aren't there.
 
 **And a debugger?** No. codevim is a fast editor, not a language server client: no LSP,
 debugger, git commands, plugins or Vim modes, by design.

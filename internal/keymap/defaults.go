@@ -87,6 +87,7 @@ var defaults = []def{
 	{cmd: "nav.declaration", linux: []string{"ctrl+b", "f12", "ctrl+k g"}, mac: []string{"cmd+b", "ctrl+b", "f12", "ctrl+k g"}},
 	both("nav.usages", "alt+f7", "shift+f12", "ctrl+k shift+g"),
 	both("refactor.rename", "shift+f6", "f2", "ctrl+k shift+r"),
+	{cmd: "refactor.extractMethod", linux: []string{"ctrl+alt+m", "ctrl+k shift+m"}, mac: []string{"cmd+alt+m", "ctrl+alt+m", "ctrl+k shift+m"}},
 	{cmd: "nav.back", linux: []string{"ctrl+alt+left", "ctrl+k p"}, mac: []string{"cmd+[", "ctrl+alt+left", "ctrl+k p"}},
 	{cmd: "nav.forward", linux: []string{"ctrl+alt+right", "ctrl+k shift+p"}, mac: []string{"cmd+]", "ctrl+alt+right", "ctrl+k shift+p"}},
 

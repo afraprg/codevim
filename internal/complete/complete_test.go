@@ -381,3 +381,122 @@ func main() {
 		}
 	}
 }
+
+func TestGoExtract(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("needs the go command")
+	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/m\n\ngo 1.22\n"), 0o644)
+	path := filepath.Join(dir, "shop.go")
+	src := `package main
+
+import (
+	"fmt"
+	str "strings"
+)
+
+type Shop struct {
+	name  string
+	count int
+}
+
+func (s *Shop) Report(items []string) (string, error) {
+	total := 0
+	prefix := "item"
+	for _, it := range items {
+		total += len(it)
+	}
+	label := fmt.Sprintf("%s: %d", prefix, total)
+	upper := str.ToUpper(label)
+	r := str.NewReader(upper)
+	s.count++
+	if total > 100 {
+		return "", fmt.Errorf("too long")
+	}
+	_ = r
+	return upper + s.name, nil
+}
+
+func main() {}
+
+func g() int {
+	n := 1
+	n++
+	m := n * 2
+	for i := 0; i < 3; i++ {
+		if i == n {
+			break
+		}
+	}
+	return n + m
+}
+`
+	os.WriteFile(path, []byte(src), 0o644)
+	e := NewGoEngine()
+	span := func(from, to string) (int, int) {
+		s := strings.Index(src, from)
+		end := strings.Index(src[s:], to) + s + len(to)
+		return s, end
+	}
+	apply := func(p ExtractPlan) string {
+		out := src
+		for i := len(p.Edits) - 1; i >= 0; i-- {
+			ed := p.Edits[i]
+			out = out[:ed.Start] + ed.New + out[ed.End:]
+		}
+		return out
+	}
+	cases := []struct {
+		from, to, name string
+		sig            string
+		want           []string // in the edited file
+	}{
+		{"for _, it", "len(it)\n\t}", "sumLen", "func sumLen(items []string, total int) int",
+			[]string{"\ttotal = sumLen(items, total)\n", "func sumLen(items []string, total int) int {\n\tfor _, it := range items {\n\t\ttotal += len(it)\n\t}\n\treturn total\n}"}},
+		{"label :=", "ToUpper(label)", "build", "func build(prefix string, total int) string",
+			[]string{"\tupper := build(prefix, total)\n\tr :="}},
+		{"s.count++", "s.count++", "bump", "func (s *Shop) bump()", []string{"\ts.bump()\n", "func (s *Shop) bump() {\n\ts.count++\n}"}},
+		{`fmt.Sprintf("%s`, "total)", "describe", "func describe(prefix string, total int) string",
+			[]string{`label := describe(prefix, total)`, "return fmt.Sprintf(\"%s: %d\", prefix, total)"}},
+		{"r := str.NewReader", "(upper)", "reader", "func reader(upper string) *str.Reader", []string{"r := reader(upper)"}},
+		{"n++", "n * 2", "step", "func step(n int) (int, int)", []string{"\tvar m int\n\tm, n = step(n)\n", "\treturn m, n\n"}},
+	}
+	for _, c := range cases {
+		s, end := span(c.from, c.to)
+		req := GoRequest{Filename: path, Src: src}
+		p, err := e.Extract(context.Background(), req, s, end, "")
+		if err != nil || p.Signature != strings.Replace(c.sig, c.name, "‹name›", 1) {
+			t.Errorf("%s: preview %q, %v", c.name, p.Signature, err)
+			continue
+		}
+		p, err = e.Extract(context.Background(), req, s, end, c.name)
+		if err != nil || len(p.Problems) > 0 {
+			t.Errorf("%s: %v %v", c.name, err, p.Problems)
+			continue
+		}
+		out := apply(p)
+		for _, w := range c.want {
+			if !strings.Contains(out, w) {
+				t.Errorf("%s: result lacks %q:\n%s", c.name, w, out)
+			}
+		}
+		if !strings.HasPrefix(out[p.CallAt:], strings.TrimLeft(p.Call[strings.LastIndex(p.Call, "\n")+1:], "\t ")) {
+			t.Errorf("%s: CallAt points at %q", c.name, out[p.CallAt:p.CallAt+10])
+		}
+	}
+	for _, c := range []struct{ from, to, name, err string }{
+		{"if total > 100", "too long\")\n\t}", "check", "return statement"},
+		{"total := 0", "pre", "x", "whole statements"},
+		{"for _, it", "len(it)\n\t}", "Shop", "already declares Shop"},
+		{"s.count++", "s.count++", "Report", "already has a field or method Report"},
+		{"s.count++", "s.count++", "1x", "not a valid Go name"},
+		{"break", "break", "stop", "break for a loop outside it"},
+	} {
+		s, end := span(c.from, c.to)
+		_, err := e.Extract(context.Background(), GoRequest{Filename: path, Src: src}, s, end, c.name)
+		if err == nil || !strings.Contains(err.Error(), c.err) {
+			t.Errorf("%s: %v, want %q", c.from, err, c.err)
+		}
+	}
+}

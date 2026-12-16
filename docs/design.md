@@ -336,6 +336,31 @@ document's version after it and each file's content before and after, so
 that undo in any of the documents, while its last change is the rename,
 undoes it everywhere (skipping files changed since), and redo redoes it.
 
+## Extract Method
+
+Go only. The selection is trimmed and must be a run of whole statements of
+one block (or case clause), or exactly one expression that isn't assigned
+to or addressed. Within the enclosing function's type-checked body:
+
+* **Parameters** are the function's variables declared before the
+  selection and read in it, in order of first use. The receiver isn't one:
+  using it (or the receiver type's type parameters) makes the new function
+  a method on the same receiver; using the function's own type parameters
+  copies its type parameter list.
+* **Results** are the variables declared in the selection and used after
+  it, then the outer variables it changes (assigns, increments, redeclares
+  with `:=`, changes a field or element of a struct or array value, or calls
+  a pointer method on) that are used outside it. The call is `a, b := f(…)`
+  when every result is new, otherwise new ones are declared first and the
+  call assigns with `=`. An expression's results are its value types.
+* **Refused**: `return`, `defer`, `fallthrough`, and `break`, `continue`
+  or `goto` that leave the selection; taking an outer variable's address.
+
+Types are written with the file's import names. The function is formatted
+with `go/format`, added after the enclosing declaration, and the package is
+type-checked before and after; new errors (a type from a package the file
+doesn't import, say) are shown before anything changes.
+
 ## Extensibility
 
 Language servers (diagnostics, rename, refactorings) are out of

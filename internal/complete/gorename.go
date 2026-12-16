@@ -157,22 +157,10 @@ func (e *GoEngine) verifyRename(ctx context.Context, u found, newName string, ba
 		return nil
 	}
 
-	var problems []string
 	// New errors. A message is compared with the new name read as the old
 	// one, so that an error that was already there is not counted again.
 	same := regexp.MustCompile(`\b` + regexp.QuoteMeta(newName) + `\b`)
-	seen := map[string]int{}
-	for _, m := range before {
-		seen[m.msg]++
-	}
-	for _, m := range afterErrs {
-		k := same.ReplaceAllString(m.msg, oldName)
-		if seen[k] > 0 {
-			seen[k]--
-			continue
-		}
-		problems = append(problems, m.at+": "+m.msg)
-	}
+	problems := newErrors(before, afterErrs, func(m string) string { return same.ReplaceAllString(m, oldName) })
 
 	// References that would change meaning.
 	keys := &keyer{e: e, owners: map[*types.Package]map[*types.Var]string{}}

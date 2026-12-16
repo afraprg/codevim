@@ -153,6 +153,7 @@ false` stops it opening by itself.
 | Find usages | Alt+F7, Shift+F12 | Alt+F7, Shift+F12 | Ctrl+K Shift+G |
 | Back / forward | Ctrl+Alt+← / → | Cmd+[ / Cmd+], Ctrl+Alt+← / → | Ctrl+K P / Ctrl+K Shift+P |
 | Rename the symbol at the caret | Shift+F6, F2 | Shift+F6, F2 | Ctrl+K Shift+R |
+| Extract method (Go) | Ctrl+Alt+M | Cmd+Alt+M, Ctrl+Alt+M | Ctrl+K Shift+M |
 
 Back and forward move through the places you jumped from: declarations,
 usages, Go to Line and Find in Project results. Usages always open in a
@@ -168,6 +169,14 @@ renames the ticked ones. Open files are changed in the editor (save them as
 usual); other files are rewritten on disk. **Ctrl+Z** in any changed file
 undoes the rename in all of them, and **Ctrl+Shift+Z** redoes it. Shift+F6
 with no name at the caret renames the file instead.
+
+Extract Method takes the selected statements or expression (the caret's
+line without a selection) and shows the new function's signature; type its
+name and press Enter. The selection becomes a call, the function is added
+after the enclosing one, and one Ctrl+Z undoes it. Code with `return`,
+`defer`, or a `break`, `continue` or `goto` that leaves the selection can't
+be extracted. Most terminals send Ctrl+Alt+M as Alt+Enter, so use
+**Ctrl+K Shift+M** unless yours supports the kitty keyboard protocol.
 
 ### Search
 
