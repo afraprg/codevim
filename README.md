@@ -120,6 +120,16 @@ the same page and install it:
 sudo pacman -U codevim-*-x86_64.pkg.tar.zst
 ```
 
+**On Windows**, with [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add afraprg https://github.com/afraprg/scoop-bucket
+```
+
+```powershell
+scoop install codevim
+```
+
 **Or download an archive.** Pick the archive for your system on the
 [releases page](https://github.com/afraprg/codevim/releases/latest), unpack it and put
 `codevim` on your `PATH`. On a Mac with Apple Silicon:

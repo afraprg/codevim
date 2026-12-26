@@ -75,6 +75,7 @@ h1 {
 }
 .cmd pre { flex: 1; margin: 0; padding: 9px 0; overflow-x: auto; white-space: pre; color: var(--strong); font-size: 14.5px; }
 .cmd pre::before { content: "$ "; color: var(--green); user-select: none; }
+.cmd.win pre::before { content: "> "; }
 .cmd button {
   font: 500 13px var(--sans); color: var(--muted); background: none; cursor: pointer;
   border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; min-width: 62px;
@@ -120,6 +121,7 @@ fieldset > input:focus-visible + label { outline: 2px solid var(--accent); outli
 .panel { display: none; margin-top: .6rem; padding-left: 16px; border-left: 2px solid var(--line); }
 .panel > :last-child { margin-bottom: 0; }
 #how-brew:checked ~ #panel-brew, #how-deb:checked ~ #panel-deb, #how-arch:checked ~ #panel-arch,
+#how-scoop:checked ~ #panel-scoop,
 #how-file:checked ~ #panel-file, #how-src:checked ~ #panel-src { display: block; }
 
 /* Run: a command and what it does */

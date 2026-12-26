@@ -74,6 +74,7 @@
         <input type="radio" name="how" id="how-brew" checked><label for="how-brew">Homebrew</label>
         <input type="radio" name="how" id="how-deb"><label for="how-deb">Debian, Ubuntu</label>
         <input type="radio" name="how" id="how-arch"><label for="how-arch">Arch Linux</label>
+        <input type="radio" name="how" id="how-scoop"><label for="how-scoop">Windows</label>
         <input type="radio" name="how" id="how-file"><label for="how-file">Download</label>
         <input type="radio" name="how" id="how-src"><label for="how-src">From source</label>
 
@@ -92,6 +93,13 @@
         <div class="panel" id="panel-arch">
           <p>Download the <code>.pkg.tar.zst</code> for your processor (<code>x86_64</code> or <code>aarch64</code>) from the <a href="https://github.com/afraprg/codevim/releases/latest">releases page</a>, then install it:</p>
           <div class="cmd"><pre><code>sudo pacman -U codevim-*-x86_64.pkg.tar.zst</code></pre></div>
+        </div>
+
+        <div class="panel" id="panel-scoop">
+          <p>With <a href="https://scoop.sh">Scoop</a>, add the bucket once, then install:</p>
+          <div class="cmd win"><pre><code>scoop bucket add afraprg https://github.com/afraprg/scoop-bucket</code></pre></div>
+          <div class="cmd win"><pre><code>scoop install codevim</code></pre></div>
+          <p class="fine">Run CodeVim in Windows Terminal. Everything works there except the terminal panel.</p>
         </div>
 
         <div class="panel" id="panel-file">
@@ -236,7 +244,7 @@
   }
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   if (/mac/i.test(p)) document.getElementById('os-mac').checked = true;
-  if (/win/i.test(p)) document.getElementById('how-file').checked = true;
+  if (/^win/i.test(p)) document.getElementById('how-scoop').checked = true;
 })();
 </script>
 </body>
