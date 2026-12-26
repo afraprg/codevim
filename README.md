@@ -100,7 +100,20 @@ colour, 256 and 16 colours. Copy and paste work over SSH too.
 
 ## Install
 
-**Download a release.** Pick the archive for your system on the
+**With Homebrew**, on macOS or Linux:
+
+```bash
+brew install afraprg/tap/codevim
+```
+
+**On Debian or Ubuntu**, download the `.deb` for your processor (`amd64` or `arm64`) from the
+[releases page](https://github.com/afraprg/codevim/releases/latest) and install it:
+
+```bash
+sudo apt install ./codevim_*_amd64.deb
+```
+
+**Or download an archive.** Pick the archive for your system on the
 [releases page](https://github.com/afraprg/codevim/releases/latest), unpack it and put
 `codevim` on your `PATH`. On a Mac with Apple Silicon:
 
