@@ -113,6 +113,13 @@ brew install afraprg/tap/codevim
 sudo apt install ./codevim_*_amd64.deb
 ```
 
+**On Arch Linux**, download the `.pkg.tar.zst` for your processor (`x86_64` or `aarch64`) from
+the same page and install it:
+
+```bash
+sudo pacman -U codevim-*-x86_64.pkg.tar.zst
+```
+
 **Or download an archive.** Pick the archive for your system on the
 [releases page](https://github.com/afraprg/codevim/releases/latest), unpack it and put
 `codevim` on your `PATH`. On a Mac with Apple Silicon:

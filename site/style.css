@@ -119,7 +119,7 @@ fieldset > input:checked + label { background: var(--select); border-color: #4a5
 fieldset > input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
 .panel { display: none; margin-top: .6rem; padding-left: 16px; border-left: 2px solid var(--line); }
 .panel > :last-child { margin-bottom: 0; }
-#how-brew:checked ~ #panel-brew, #how-deb:checked ~ #panel-deb,
+#how-brew:checked ~ #panel-brew, #how-deb:checked ~ #panel-deb, #how-arch:checked ~ #panel-arch,
 #how-file:checked ~ #panel-file, #how-src:checked ~ #panel-src { display: block; }
 
 /* Run: a command and what it does */

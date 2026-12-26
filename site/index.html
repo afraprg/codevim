@@ -73,6 +73,7 @@
         <legend>Install with</legend>
         <input type="radio" name="how" id="how-brew" checked><label for="how-brew">Homebrew</label>
         <input type="radio" name="how" id="how-deb"><label for="how-deb">Debian, Ubuntu</label>
+        <input type="radio" name="how" id="how-arch"><label for="how-arch">Arch Linux</label>
         <input type="radio" name="how" id="how-file"><label for="how-file">Download</label>
         <input type="radio" name="how" id="how-src"><label for="how-src">From source</label>
 
@@ -85,7 +86,12 @@
         <div class="panel" id="panel-deb">
           <p>Download the <code>.deb</code> for your processor (<code>amd64</code> or <code>arm64</code>) from the <a href="https://github.com/afraprg/codevim/releases/latest">releases page</a>, then install it:</p>
           <div class="cmd"><pre><code>sudo apt install ./codevim_*_amd64.deb</code></pre></div>
-          <p class="fine">The releases page also has <code>.rpm</code>, <code>.apk</code> and Arch Linux packages.</p>
+          <p class="fine">The releases page also has <code>.rpm</code> and <code>.apk</code> packages.</p>
+        </div>
+
+        <div class="panel" id="panel-arch">
+          <p>Download the <code>.pkg.tar.zst</code> for your processor (<code>x86_64</code> or <code>aarch64</code>) from the <a href="https://github.com/afraprg/codevim/releases/latest">releases page</a>, then install it:</p>
+          <div class="cmd"><pre><code>sudo pacman -U codevim-*-x86_64.pkg.tar.zst</code></pre></div>
         </div>
 
         <div class="panel" id="panel-file">
