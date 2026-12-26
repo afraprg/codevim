@@ -1,9 +1,10 @@
 # Pushing a version tag (v0.1.0) tests the code, publishes a GitHub release with
 # archives and Linux packages, and updates the Homebrew tap.
 #
-# The release waits for the Linux tests only. The macOS tests run beside it and
-# show their own result: GitHub's macOS machines can be unavailable for longer
-# than a job is allowed to wait, which would otherwise cancel the release.
+# The release waits for the Linux tests only. The macOS tests are in
+# test-macos.yml: GitHub's macOS machines can be unavailable for longer than a
+# job may wait, and only one run of this workflow is allowed at a time, so a
+# waiting macOS job here would hold up the next release.
 #
 # Publishing outside this repository needs secrets, and each step is skipped
 # while its secret is missing. The built-in token can't write elsewhere.
@@ -32,20 +33,6 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: stable
-          cache: false
-      - run: make check
-
-  # Nothing waits for this job.
-  test-macos:
-    runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
