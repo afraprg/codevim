@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeVim, a terminal code editor with JetBrains shortcuts</title>
+<meta name="description" content="CodeVim is a code editor for the terminal that works like the IDE you already know: JetBrains shortcuts, code suggestions, refactorings, a project explorer and a terminal panel in one small binary. How to install it, run it and use it.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#14171d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CodeVim, a terminal code editor with JetBrains shortcuts">
+<meta property="og:description" content="A code editor for the terminal that works like the IDE you already know. No modes to learn.">
+<meta property="og:url" content="https://afraprg.github.io/codevim/">
+<meta property="og:image" content="https://afraprg.github.io/codevim/images/hero.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#install">Skip to install</a>
+<!-- Logos: Simple Icons 16.41.0 (CC0), one path each. -->
+<svg class="sprite" aria-hidden="true">
+  <symbol id="logo-apple" viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+  <symbol id="logo-linux" viewBox="0 0 24 24"><path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 00-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.132 1.884 1.071.771-.06 1.592-.536 2.257-1.306.631-.765 1.683-1.084 2.378-1.503.348-.199.629-.469.649-.853.023-.4-.2-.811-.714-1.376v-.097l-.003-.003c-.17-.2-.25-.535-.338-.926-.085-.401-.182-.786-.492-1.046h-.003c-.059-.054-.123-.067-.188-.135a.357.357 0 00-.19-.064c.431-1.278.264-2.55-.173-3.694-.533-1.41-1.465-2.638-2.175-3.483-.796-1.005-1.576-1.957-1.56-3.368.026-2.152.236-6.133-3.544-6.139zm.529 3.405h.013c.213 0 .396.062.584.198.19.135.33.332.438.533.105.259.158.459.166.724 0-.02.006-.04.006-.06v.105a.086.086 0 01-.004-.021l-.004-.024a1.807 1.807 0 01-.15.706.953.953 0 01-.213.335.71.71 0 00-.088-.042c-.104-.045-.198-.064-.284-.133a1.312 1.312 0 00-.22-.066c.05-.06.146-.133.183-.198.053-.128.082-.264.088-.402v-.02a1.21 1.21 0 00-.061-.4c-.045-.134-.101-.2-.183-.333-.084-.066-.167-.132-.267-.132h-.016c-.093 0-.176.03-.262.132a.8.8 0 00-.205.334 1.18 1.18 0 00-.09.4v.019c.002.089.008.179.02.267-.193-.067-.438-.135-.607-.202a1.635 1.635 0 01-.018-.2v-.02a1.772 1.772 0 01.15-.768c.082-.22.232-.406.43-.533a.985.985 0 01.594-.2zm-2.962.059h.036c.142 0 .27.048.399.135.146.129.264.288.344.465.09.199.14.4.153.667v.004c.007.134.006.2-.002.266v.08c-.03.007-.056.018-.083.024-.152.055-.274.135-.393.2.012-.09.013-.18.003-.267v-.015c-.012-.133-.04-.2-.082-.333a.613.613 0 00-.166-.267.248.248 0 00-.183-.064h-.021c-.071.006-.13.04-.186.132a.552.552 0 00-.12.27.944.944 0 00-.023.33v.015c.012.135.037.2.08.334.046.134.098.2.166.268.01.009.02.018.034.024-.07.057-.117.07-.176.136a.304.304 0 01-.131.068 2.62 2.62 0 01-.275-.402 1.772 1.772 0 01-.155-.667 1.759 1.759 0 01.08-.668 1.43 1.43 0 01.283-.535c.128-.133.26-.2.418-.2zm1.37 1.706c.332 0 .733.065 1.216.399.293.2.523.269 1.052.468h.003c.255.136.405.266.478.399v-.131a.571.571 0 01.016.47c-.123.31-.516.643-1.063.842v.002c-.268.135-.501.333-.775.465-.276.135-.588.292-1.012.267a1.139 1.139 0 01-.448-.067 3.566 3.566 0 01-.322-.198c-.195-.135-.363-.332-.612-.465v-.005h-.005c-.4-.246-.616-.512-.686-.71-.07-.268-.005-.47.193-.6.224-.135.38-.271.483-.336.104-.074.143-.102.176-.131h.002v-.003c.169-.202.436-.47.839-.601.139-.036.294-.065.466-.065zm2.8 2.142c.358 1.417 1.196 3.475 1.735 4.473.286.534.855 1.659 1.102 3.024.156-.005.33.018.513.064.646-1.671-.546-3.467-1.089-3.966-.22-.2-.232-.335-.123-.335.59.534 1.365 1.572 1.646 2.757.13.535.16 1.104.021 1.67.067.028.135.06.205.067 1.032.534 1.413.938 1.23 1.537v-.043c-.06-.003-.12 0-.18 0h-.016c.151-.467-.182-.825-1.065-1.224-.915-.4-1.646-.336-1.77.465-.008.043-.013.066-.018.135-.068.023-.139.053-.209.064-.43.268-.662.669-.793 1.187-.13.533-.17 1.156-.205 1.869v.003c-.02.334-.17.838-.319 1.35-1.5 1.072-3.58 1.538-5.348.334a2.645 2.645 0 00-.402-.533 1.45 1.45 0 00-.275-.333c.182 0 .338-.03.465-.067a.615.615 0 00.314-.334c.108-.267 0-.697-.345-1.163-.345-.467-.931-.995-1.788-1.521-.63-.4-.986-.87-1.15-1.396-.165-.534-.143-1.085-.015-1.645.245-1.07.873-2.11 1.274-2.763.107-.065.037.135-.408.974-.396.751-1.14 2.497-.122 3.854a8.123 8.123 0 01.647-2.876c.564-1.278 1.743-3.504 1.836-5.268.048.036.217.135.289.202.218.133.38.333.59.465.21.201.477.335.876.335.039.003.075.006.11.006.412 0 .73-.134.997-.268.29-.134.52-.334.74-.4h.005c.467-.135.835-.402 1.044-.7zm2.185 8.958c.037.6.343 1.245.882 1.377.588.134 1.434-.333 1.791-.765l.211-.01c.315-.007.577.01.847.268l.003.003c.208.199.305.53.391.876.085.4.154.78.409 1.066.486.527.645.906.636 1.14l.003-.007v.018l-.003-.012c-.015.262-.185.396-.498.595-.63.401-1.746.712-2.457 1.57-.618.737-1.37 1.14-2.036 1.191-.664.053-1.237-.2-1.574-.898l-.005-.003c-.21-.4-.12-1.025.056-1.69.176-.668.428-1.344.463-1.897.037-.714.076-1.335.195-1.814.12-.465.308-.797.641-.984l.045-.022zm-10.814.049h.01c.053 0 .105.005.157.014.376.055.706.333 1.023.752l.91 1.664.003.003c.243.533.754 1.064 1.189 1.637.434.598.77 1.131.729 1.57v.006c-.057.744-.48 1.148-1.125 1.294-.645.135-1.52.002-2.395-.464-.968-.536-2.118-.469-2.857-.602-.369-.066-.61-.2-.723-.4-.11-.2-.113-.602.123-1.23v-.004l.002-.003c.117-.334.03-.752-.027-1.118-.055-.401-.083-.71.043-.94.16-.334.396-.4.69-.533.294-.135.64-.202.915-.47h.002v-.002c.256-.268.445-.601.668-.838.19-.201.38-.336.663-.336zm7.159-9.074c-.435.201-.945.535-1.488.535-.542 0-.97-.267-1.28-.466-.154-.134-.28-.268-.373-.335-.164-.134-.144-.333-.074-.333.109.016.129.134.199.2.096.066.215.2.36.333.292.2.68.467 1.167.467.485 0 1.053-.267 1.398-.466.195-.135.445-.334.648-.467.156-.136.149-.267.279-.267.128.016.034.134-.147.332a8.097 8.097 0 01-.69.468zm-1.082-1.583V5.64c-.006-.02.013-.042.029-.05.074-.043.18-.027.26.004.063 0 .16.067.15.135-.006.049-.085.066-.135.066-.055 0-.092-.043-.141-.068-.052-.018-.146-.008-.163-.065zm-.551 0c-.02.058-.113.049-.166.066-.047.025-.086.068-.14.068-.05 0-.13-.02-.136-.068-.01-.066.088-.133.15-.133.08-.031.184-.047.259-.005.019.009.036.03.03.05v.02h.003z"/></symbol>
+  <symbol id="logo-windows" viewBox="0 0 24 24"><path d="M0,0H11.377V11.372H0ZM12.623,0H24V11.372H12.623ZM0,12.623H11.377V24H0Zm12.623,0H24V24H12.623"/></symbol>
+  <symbol id="logo-freebsd" viewBox="0 0 24 24"><path d="M23.682 2.406c-.001-.149-.097-.187-.24-.189h-.25v.659h.108v-.282h.102l.17.282h.122l-.184-.29c.102-.012.175-.065.172-.18zm-.382.096v-.193h.13c.06-.002.145.011.143.089.005.09-.08.107-.153.103h-.12zM21.851 1.49c1.172 1.171-2.077 6.319-2.626 6.869-.549.548-1.944.044-3.115-1.128-1.172-1.171-1.676-2.566-1.127-3.115.549-.55 5.697-3.798 6.868-2.626zM1.652 6.61C.626 4.818-.544 2.215.276 1.395c.81-.81 3.355.319 5.144 1.334A11.003 11.003 0 0 0 1.652 6.61zm18.95.418a10.584 10.584 0 0 1 1.368 5.218c0 5.874-4.762 10.636-10.637 10.636C5.459 22.882.697 18.12.697 12.246.697 6.371 5.459 1.61 11.333 1.61c1.771 0 3.441.433 4.909 1.199-.361.201-.69.398-.969.574-.428-.077-.778-.017-.998.202-.402.402-.269 1.245.263 2.2.273.539.701 1.124 1.25 1.674.103.104.208.202.315.297 1.519 1.446 3.205 2.111 3.829 1.486.267-.267.297-.728.132-1.287.167-.27.35-.584.538-.927zm2.814-5.088c-.322 0-.584.266-.584.595s.261.595.584.595c.323 0 .584-.266.584-.595s-.261-.595-.584-.595zm0 1.087c-.252 0-.457-.22-.457-.492s.204-.492.457-.492c.252 0 .457.22.457.492s-.204.492-.457.492z"/></symbol>
+  <symbol id="logo-kitty" viewBox="0 0 24 24"><path d="M5.064 1.943c-.288.001-.51.06-.623.193-.474.527.345 2.716 1.32 3.93q-.075.297-.11.605c-1.21-.952-2.846-1.38-4.253-.895 1.602.207 2.986.71 4.243 1.557q.02.258.076.508C4.017 6.708 1.682 6.372 0 7.438c1.753-.274 3.392-.043 4.953.555-.27.012-.519.081-.736.197-1.412-.247-2.828-.012-3.451.908a8 8 0 0 1 2.88-.382q-.047.07-.085.146h-.08c-.713 0-1.319.526-1.319 1.186 0 .923.95 1.427 1.82 1.11.528.765 1.662.818 2.084 0 .633-.027 1.66-.134 1.82-1.11a1 1 0 0 0 .01-.184h3.297c-.13-.264.053-.422.845-.422.79.027.95.158.846.422h3.23a.6.6 0 0 0 .002.184c.158.976 1.186 1.083 1.819 1.11.422.818 1.556.765 2.084 0 .87.317 1.82-.187 1.82-1.11 0-.66-.95-1.186-1.318-1.186h-.08q-.038-.076-.083-.146a8 8 0 0 1 2.877.382c-.623-.92-2.04-1.155-3.45-.908a1.7 1.7 0 0 0-.738-.197c1.56-.598 3.2-.829 4.953-.555-1.653-1.048-3.94-.74-5.63.346q.05-.249.07-.504c1.235-.815 2.595-1.3 4.162-1.504-1.38-.477-2.98-.074-4.182.84a5 5 0 0 0-.106-.55c.923-1.214 1.715-3.43 1.24-3.93-.474-.501-2.638.106-3.956.923a7.9 7.9 0 0 0-3.587-.843c-1.345 0-2.585.316-3.614.843-.989-.613-2.467-1.123-3.334-1.117m4.47 3.78A1.7 1.7 0 0 1 11.22 7.41a1.7 1.7 0 0 1-1.688 1.687 1.7 1.7 0 0 1-1.69-1.687 1.7 1.7 0 0 1 1.69-1.688m4.957 0a1.7 1.7 0 0 1 1.688 1.688c0 .923-.738 1.687-1.688 1.687a1.7 1.7 0 0 1-1.687-1.687 1.7 1.7 0 0 1 1.687-1.688M9.53 6.776c-.195 0-.35.37-.35.844 0 .475.155.844.35.844s.35-.37.35-.844c0-.475-.156-.844-.35-.844m4.902 0c-.195 0-.35.37-.35.844 0 .475.155.844.35.844s.35-.37.35-.844c0-.475-.156-.844-.35-.844m-6.109 3.589c-.167.525-.57.883-.973 1.055-.388.166-.75.18-1.063.2a2 2 0 0 1-.4.367v9.342a.73.73 0 0 0 .73.729h10.767a.73.73 0 0 0 .73-.729v-9.342q-.22-.15-.398-.367c-.314-.018-.676-.034-1.065-.2a1.73 1.73 0 0 1-.972-1.055Zm-.249 2.273a.44.44 0 0 1 .276.117l2.736 2.734a.44.44 0 0 1 0 .62L8.35 18.844c-.413.413-1.033-.207-.62-.62l2.428-2.425-2.428-2.426a.438.438 0 0 1 .344-.736m4.31 5.459h3.869c.556.027.556.848 0 .875h-3.87c-.556-.027-.556-.848 0-.875"/></symbol>
+  <symbol id="logo-wezterm" viewBox="0 0 24 24"><path d="M3.27 8.524c0-.623.62-1.007 2.123-1.007l-.5 2.757c-.931-.623-1.624-1.199-1.624-1.75zm4.008 6.807c0 .647-.644 1.079-2.123 1.15l.524-2.924c.931.624 1.6 1.175 1.6 1.774zm-2.625 5.992.454-2.708c3.603-.336 5.01-1.798 5.01-3.404 0-1.653-2.004-2.948-3.841-4.074l.668-3.548c.764.072 1.67.216 2.744.432l.31-2.469c-.81-.12-1.575-.168-2.29-.216L8.257 2.7l-2.363-.024-.453 2.684C1.838 5.648.43 7.158.43 8.764c0 1.63 2.004 2.876 3.841 3.954l-.668 3.716c-.859-.048-1.908-.192-3.125-.408L0 18.495c1.026.12 1.98.192 2.84.216l-.525 2.588zm15.553-1.894h2.673c.334-2.804.81-8.46 1.121-14.86h-2.553c-.071 1.51-.334 10.498-.43 11.241h-.071c-.644-2.42-1.169-4.386-1.813-6.782h-1.456c-.62 2.396-1.05 4.194-1.694 6.782h-.096c-.071-.743-.477-9.73-.525-11.24h-2.648c.31 6.399.763 12.055 1.097 14.86h2.625l1.838-7.12z"/></symbol>
+  <symbol id="logo-ghostty" viewBox="0 0 24 24"><path d="M12 0C6.7 0 2.4 4.3 2.4 9.6v11.146c0 1.772 1.45 3.267 3.222 3.254a3.18 3.18 0 0 0 1.955-.686 1.96 1.96 0 0 1 2.444 0 3.18 3.18 0 0 0 1.976.686c.75 0 1.436-.257 1.98-.686.715-.563 1.71-.587 2.419-.018.59.476 1.355.743 2.182.699 1.705-.094 3.022-1.537 3.022-3.244V9.601C21.6 4.3 17.302 0 12 0M6.069 6.562a1 1 0 0 1 .46.131l3.578 2.065v.002a.974.974 0 0 1 0 1.687L6.53 12.512a.975.975 0 0 1-.976-1.687L7.67 9.602 5.553 8.38a.975.975 0 0 1 .515-1.818m7.438 2.063h4.7a.975.975 0 1 1 0 1.95h-4.7a.975.975 0 0 1 0-1.95"/></symbol>
+  <symbol id="logo-alacritty" viewBox="0 0 24 24"><path d="m10.065 0-8.57 21.269h3.595l6.91-16.244 6.91 16.244h3.594l-8.57-21.269zm1.935 9.935c-0.76666 1.8547-1.5334 3.7094-2.298 5.565 1.475 4.54 1.475 4.54 2.298 8.5 0.823-3.96 0.823-3.96 2.297-8.5-0.76637-1.8547-1.5315-3.7099-2.297-5.565z"/></symbol>
+  <symbol id="logo-windowsterminal" viewBox="0 0 24 24"><path d="M8.165 6V3h7.665v3H8.165zm-.5-3H1c-.55 0-1 .45-1 1v2h7.665V3zM23 3h-6.67v3H24V4c0-.55-.45-1-1-1zM0 6.5h24V20c0 .55-.45 1-1 1H1c-.55 0-1-.45-1-1V6.5zM11.5 18c0 .3.2.5.5.5h8c.3 0 .5-.2.5-.5v-1.5c0-.3-.2-.5-.5-.5h-8c-.3 0-.5.2-.5.5V18zm-5.2-4.55l-3.1 3.1c-.25.25-.25.6 0 .8l.9.9c.25.25.6.25.8 0l4.4-4.4a.52.52 0 0 0 0-.8l-4.4-4.4c-.2-.2-.6-.2-.8 0l-.9.9c-.25.2-.25.55 0 .8l3.1 3.1z"/></symbol>
+  <symbol id="logo-iterm2" viewBox="0 0 24 24"><path d="M24 5.359v13.282A5.36 5.36 0 0 1 18.641 24H5.359A5.36 5.36 0 0 1 0 18.641V5.359A5.36 5.36 0 0 1 5.359 0h13.282A5.36 5.36 0 0 1 24 5.359m-.932-.233A4.196 4.196 0 0 0 18.874.932H5.126A4.196 4.196 0 0 0 .932 5.126v13.748a4.196 4.196 0 0 0 4.194 4.194h13.748a4.196 4.196 0 0 0 4.194-4.194zm-.816.233v13.282a3.613 3.613 0 0 1-3.611 3.611H5.359a3.613 3.613 0 0 1-3.611-3.611V5.359a3.613 3.613 0 0 1 3.611-3.611h13.282a3.613 3.613 0 0 1 3.611 3.611M8.854 4.194v6.495h.962V4.194zM5.483 9.493v1.085h.597V9.48q.283-.037.508-.133.373-.165.575-.448.208-.284.208-.649a.9.9 0 0 0-.171-.568 1.4 1.4 0 0 0-.426-.388 3 3 0 0 0-.544-.261 32 32 0 0 0-.545-.209 1.8 1.8 0 0 1-.426-.216q-.164-.12-.164-.284 0-.223.179-.351.18-.126.485-.127.344 0 .575.105.239.105.5.298l.433-.5a2.3 2.3 0 0 0-.605-.433 1.6 1.6 0 0 0-.582-.159v-.968h-.597v.978a2 2 0 0 0-.477.127 1.2 1.2 0 0 0-.545.411q-.194.268-.194.634 0 .335.164.56.164.224.418.38a4 4 0 0 0 .552.262q.291.104.545.209.261.104.425.238a.39.39 0 0 1 .165.321q0 .225-.187.359-.18.134-.537.134-.381 0-.717-.134a4.4 4.4 0 0 1-.649-.351l-.388.589q.209.173.477.306.276.135.575.217.191.046.373.064"/></symbol>
+  <symbol id="logo-tmux" viewBox="0 0 24 24"><path d="M24 2.251V10.5H12.45V0h9.3A2.251 2.251 0 0 1 24 2.251zM12.45 11.4H24v10.5h-.008A2.25 2.25 0 0 1 21.75 24H2.25a2.247 2.247 0 0 1-2.242-2.1H0V2.251A2.251 2.251 0 0 1 2.25 0h9.3v21.6h.9V11.4zm11.242 10.5H.308a1.948 1.948 0 0 0 1.942 1.8h19.5a1.95 1.95 0 0 0 1.942-1.8z"/></symbol>
+</svg>
+
+<header class="top">
+  <a class="brand" href="#top"><img src="images/icon.svg" alt="" width="28" height="28">CodeVim</a>
+  <nav aria-label="Sections">
+    <a href="#install">Install</a>
+    <a href="#run">Run</a>
+    <a href="#use">Use</a>
+    <a href="https://github.com/afraprg/codevim">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <h1>A code editor for the terminal that works like <span class="sel">the IDE you already know</span><span class="caret" aria-hidden="true"></span></h1>
+    <p class="lede">JetBrains shortcuts, code suggestions, refactorings, a project explorer and a terminal panel, in one small binary. There are no modes to learn: you type, and it types.</p>
+    <div class="cmd big"><pre><code>brew install afraprg/tap/codevim</code></pre></div>
+    <p class="under">With Homebrew, on macOS or Linux. <a href="#install">Other ways to install</a></p>
+    <ul class="logos" aria-label="Runs on">
+      <li class="label" aria-hidden="true">Runs on</li>
+      <li><svg aria-hidden="true"><use href="#logo-apple"/></svg>macOS</li>
+      <li><svg aria-hidden="true"><use href="#logo-linux"/></svg>Linux</li>
+      <li><svg aria-hidden="true"><use href="#logo-windows"/></svg>Windows</li>
+      <li><svg aria-hidden="true"><use href="#logo-freebsd"/></svg>FreeBSD</li>
+    </ul>
+  </section>
+
+  <figure class="stage">
+    <img src="images/hero.png" width="2081" height="1461" alt="CodeVim in a terminal: the project explorer on the left, a Go file and a TypeScript file side by side, a suggestion popup listing the methods of an http.Request with their types, and a terminal panel below">
+    <figcaption>A Go service and its TypeScript client. The suggestions for <code>r.Co</code> come from the Go type checker.</figcaption>
+  </figure>
+
+  <section class="step" id="install">
+    <p class="num" aria-hidden="true">1</p>
+    <div class="body">
+      <h2>Install</h2>
+      <p>CodeVim is one file with no dependencies. Pick the way that suits your system.</p>
+
+      <fieldset class="tabs">
+        <legend>Install with</legend>
+        <input type="radio" name="how" id="how-brew" checked><label for="how-brew">Homebrew</label>
+        <input type="radio" name="how" id="how-deb"><label for="how-deb">Debian, Ubuntu</label>
+        <input type="radio" name="how" id="how-file"><label for="how-file">Download</label>
+        <input type="radio" name="how" id="how-src"><label for="how-src">From source</label>
+
+        <div class="panel" id="panel-brew">
+          <p>On macOS or Linux:</p>
+          <div class="cmd"><pre><code>brew install afraprg/tap/codevim</code></pre></div>
+          <p class="fine">Homebrew builds CodeVim from source, so the first install also fetches Go.</p>
+        </div>
+
+        <div class="panel" id="panel-deb">
+          <p>Download the <code>.deb</code> for your processor (<code>amd64</code> or <code>arm64</code>) from the <a href="https://github.com/afraprg/codevim/releases/latest">releases page</a>, then install it:</p>
+          <div class="cmd"><pre><code>sudo apt install ./codevim_*_amd64.deb</code></pre></div>
+          <p class="fine">The releases page also has <code>.rpm</code>, <code>.apk</code> and Arch Linux packages.</p>
+        </div>
+
+        <div class="panel" id="panel-file">
+          <p>Pick the archive for macOS, Linux, Windows or FreeBSD on the <a href="https://github.com/afraprg/codevim/releases/latest">releases page</a>, unpack it and put <code>codevim</code> on your <code>PATH</code>. On a Mac with Apple Silicon:</p>
+          <div class="cmd"><pre><code>tar -xzf codevim_*_darwin_arm64.tar.gz</code></pre></div>
+          <div class="cmd"><pre><code>sudo mv codevim_*_darwin_arm64/codevim /usr/local/bin/</code></pre></div>
+          <p>The download isn't notarized, so macOS may refuse to open it the first time. Clear the download flag once:</p>
+          <div class="cmd"><pre><code>xattr -d com.apple.quarantine /usr/local/bin/codevim</code></pre></div>
+          <p class="fine">On Windows, run CodeVim in Windows Terminal. Everything works there except the terminal panel.</p>
+        </div>
+
+        <div class="panel" id="panel-src">
+          <p>With Go 1.25 or newer:</p>
+          <div class="cmd"><pre><code>git clone https://github.com/afraprg/codevim &amp;&amp; cd codevim &amp;&amp; make install</code></pre></div>
+          <p class="fine">This puts <code>codevim</code> in Go's <code>bin</code> folder, usually <code>~/go/bin</code>.</p>
+        </div>
+      </fieldset>
+
+      <p>Then check that it's there:</p>
+      <div class="cmd"><pre><code>codevim --version</code></pre></div>
+    </div>
+  </section>
+
+  <section class="step" id="run">
+    <p class="num" aria-hidden="true">2</p>
+    <div class="body">
+      <h2>Run</h2>
+      <p>Start it in a project folder, or give it a folder or a file.</p>
+      <dl class="runs">
+        <div><dt><code>codevim</code></dt><dd>Opens the current folder, where you left off.</dd></div>
+        <div><dt><code>codevim ~/src/project</code></dt><dd>Opens a project.</dd></div>
+        <div><dt><code>codevim main.go:42</code></dt><dd>Opens a file at line 42.</dd></div>
+        <div><dt><code>codevim a.go b.go</code></dt><dd>Opens several files.</dd></div>
+        <div><dt><code>codevim -n</code></dt><dd>Starts fresh, without restoring the last session.</dd></div>
+      </dl>
+      <p class="fine">A file that doesn't exist yet is created when you first save it. CodeVim also runs over SSH.</p>
+
+      <h3>In the terminal you already use</h3>
+      <ul class="logos" aria-label="Works in">
+        <li class="label" aria-hidden="true">Works in</li>
+        <li><svg aria-hidden="true"><use href="#logo-kitty"/></svg>kitty</li>
+        <li><svg aria-hidden="true"><use href="#logo-wezterm"/></svg>WezTerm</li>
+        <li><svg aria-hidden="true"><use href="#logo-ghostty"/></svg>Ghostty</li>
+        <li><svg aria-hidden="true"><use href="#logo-alacritty"/></svg>Alacritty</li>
+        <li><svg aria-hidden="true"><use href="#logo-windowsterminal"/></svg>Windows Terminal</li>
+        <li><svg aria-hidden="true"><use href="#logo-iterm2"/></svg>iTerm2</li>
+        <li><svg aria-hidden="true"><use href="#logo-tmux"/></svg>tmux</li>
+      </ul>
+      <p class="fine">Every shortcut works as it is in kitty, WezTerm, Ghostty, Alacritty and Windows Terminal. In iTerm2, turn on <b>Report keys using CSI u</b>. In tmux, set <code>extended-keys on</code>.</p>
+    </div>
+  </section>
+
+  <section class="step" id="use">
+    <p class="num" aria-hidden="true">3</p>
+    <div class="body">
+      <h2>Use</h2>
+      <p>Type, and the text goes in. Select with Shift or the mouse. The keys are the JetBrains ones from IntelliJ IDEA, GoLand, PyCharm and WebStorm, so these few get you most of the way.</p>
+
+      <fieldset class="keys">
+        <legend>Show the keys for</legend>
+        <input type="radio" name="os" id="os-linux" checked><label for="os-linux">Linux and Windows</label>
+        <input type="radio" name="os" id="os-mac"><label for="os-mac">macOS</label>
+
+        <table>
+          <tbody>
+            <tr><th scope="row">Show the project explorer</th><td class="linux"><kbd>Alt+1</kbd></td><td class="mac"><kbd>Cmd+1</kbd></td></tr>
+            <tr><th scope="row">Open a file by name</th><td class="linux"><kbd>Ctrl+Shift+N</kbd></td><td class="mac"><kbd>Cmd+Shift+O</kbd></td></tr>
+            <tr><th scope="row">Save</th><td class="linux"><kbd>Ctrl+S</kbd></td><td class="mac"><kbd>Cmd+S</kbd></td></tr>
+            <tr><th scope="row">Run any command</th><td class="linux"><kbd>F1</kbd></td><td class="mac"><kbd>F1</kbd></td></tr>
+            <tr><th scope="row">Show code suggestions</th><td class="linux"><kbd>Ctrl+Space</kbd></td><td class="mac"><kbd>Ctrl+Space</kbd></td></tr>
+            <tr><th scope="row">Find in the project</th><td class="linux"><kbd>Ctrl+Shift+F</kbd></td><td class="mac"><kbd>Cmd+Shift+F</kbd></td></tr>
+            <tr><th scope="row">Go to declaration</th><td class="linux"><kbd>Ctrl+B</kbd></td><td class="mac"><kbd>Cmd+B</kbd></td></tr>
+            <tr><th scope="row">Rename a symbol</th><td class="linux"><kbd>Shift+F6</kbd></td><td class="mac"><kbd>Shift+F6</kbd></td></tr>
+            <tr><th scope="row">Select the next occurrence</th><td class="linux"><kbd>Alt+J</kbd></td><td class="mac"><kbd>Ctrl+G</kbd></td></tr>
+            <tr><th scope="row">Duplicate a line</th><td class="linux"><kbd>Ctrl+D</kbd></td><td class="mac"><kbd>Cmd+D</kbd></td></tr>
+            <tr><th scope="row">Comment a line</th><td class="linux"><kbd>Ctrl+/</kbd></td><td class="mac"><kbd>Cmd+/</kbd></td></tr>
+            <tr><th scope="row">Show the terminal</th><td class="linux"><kbd>Alt+F12</kbd></td><td class="mac"><kbd>Alt+F12</kbd></td></tr>
+            <tr><th scope="row">List every key</th><td class="linux"><kbd>Ctrl+K</kbd> <kbd>H</kbd></td><td class="mac"><kbd>Ctrl+K</kbd> <kbd>H</kbd></td></tr>
+            <tr><th scope="row">Quit</th><td class="linux"><kbd>Ctrl+Q</kbd></td><td class="mac"><kbd>Cmd+Q</kbd></td></tr>
+          </tbody>
+        </table>
+        <p class="fine mac-note">Most Mac terminals keep Cmd for themselves, so every Cmd shortcut also works with Ctrl.</p>
+      </fieldset>
+
+      <p class="fine">Does a shortcut do the wrong thing? Some terminals don't send every key. CodeVim says so in its status bar and shows a key that works, and <code>codevim --keys</code> shows what your terminal sends. More in the <a href="https://github.com/afraprg/codevim/blob/main/docs/keybindings.md">key bindings guide</a>.</p>
+
+      <h3>See it in a minute</h3>
+      <figure class="video">
+        <video controls muted playsinline preload="none" poster="demo-poster.jpg" width="1068" height="734" aria-label="CodeVim demo recording">
+          <source src="demo.mp4" type="video/mp4">
+          <a href="demo.mp4">Download the demo recording (MP4)</a>
+        </video>
+        <figcaption>58 seconds, no sound: find a file, rename with three carets, pick a suggestion, refactor in Go, TypeScript and Python, then run the tests. The keys pressed are shown at the bottom.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="step" id="inside">
+    <p class="num" aria-hidden="true">4</p>
+    <div class="body">
+      <h2>What's inside</h2>
+      <ul class="inside">
+        <li><b>Suggestions as you type.</b> In Go they come from the type checker, with signatures and types. Every language gets its keywords and the names in your files.</li>
+        <li><b>Refactorings in 17 languages.</b> Rename, Extract Variable and Method, Inline, Change Signature and Safe Delete. One undo takes back the whole change.</li>
+        <li><b>A project explorer.</b> Create, rename, move and delete files, with undo, even for a delete. Changed and new files are marked from git.</li>
+        <li><b>Find anything.</b> A fuzzy file finder, find and replace with regular expressions, search across the project, and a palette for every command.</li>
+        <li><b>A terminal next to your code.</b> Run tests, git or a dev server in a panel under the editor, with your own shell.</li>
+        <li><b>Quick and careful.</b> It opens a 10,000-line file in under 7 ms, saves atomically, and keeps a recovery copy of unsaved changes.</li>
+      </ul>
+      <p class="fine">The <a href="https://github.com/afraprg/codevim#readme">README</a> has the rest: the explorer, settings and themes, questions and known limitations.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="status">
+  <span class="seg strong">CodeVim</span>
+  <span class="seg">MIT License</span>
+  <a class="seg" href="https://github.com/afraprg/codevim">Source</a>
+  <a class="seg" href="https://github.com/afraprg/codevim/releases">Releases</a>
+  <a class="seg" href="https://github.com/afraprg/codevim/blob/main/docs/README.md">Docs</a>
+  <a class="seg" href="https://github.com/afraprg/codevim/issues">Issues</a>
+  <span class="seg end">CodeVim never connects to the internet. This page loads no fonts or trackers. The logos are trademarks of their owners and only show what CodeVim works with.</span>
+</footer>
+
+<script>
+// Copy buttons for the commands, and the reader's own system picked first.
+// Without scripts the page still works: the commands can be selected by hand.
+(function () {
+  if (navigator.clipboard) {
+    document.querySelectorAll('.cmd').forEach(function (box) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Copy';
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(box.querySelector('code').textContent).then(function () {
+          b.textContent = 'Copied';
+          setTimeout(function () { b.textContent = 'Copy'; }, 1600);
+        });
+      });
+      box.appendChild(b);
+    });
+  }
+  var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  if (/mac/i.test(p)) document.getElementById('os-mac').checked = true;
+  if (/win/i.test(p)) document.getElementById('how-file').checked = true;
+})();
+</script>
+</body>
+</html>

@@ -3,6 +3,8 @@
 #
 #   docs/images/hero.png   the screenshot at the top of the README
 #   docs/images/demo.gif   the screen recording
+#   site/demo.mp4          the same recording for the website, with
+#   site/demo-poster.jpg   the picture shown before it plays
 #
 # TestReadmeMedia (internal/app/media_test.go) drives codevim with a script
 # on a simulated screen and writes every frame as HTML. This script turns the
@@ -12,6 +14,7 @@
 #
 #   docs/media/render.sh            # both
 #   docs/media/render.sh hero       # only the screenshot
+#   docs/media/render.sh video      # only the website's video, from the GIF as it is
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -33,8 +36,10 @@ for tool in ffmpeg magick; do
   command -v $tool >/dev/null || { echo "$tool is required" >&2; exit 1; }
 done
 
-echo "recording frames…"
-CODEVIM_MEDIA="$work" go test -count=1 -run 'TestReadmeMedia' ./internal/app >/dev/null
+if [ "$what" != video ]; then
+  echo "recording frames…"
+  CODEVIM_MEDIA="$work" go test -count=1 -run 'TestReadmeMedia' ./internal/app >/dev/null
+fi
 
 # shot <html> <png> <scale> <query>: one page to a transparent PNG, trimmed
 # to the window (and its shadow).
@@ -77,4 +82,14 @@ if [ "$what" = all ] || [ "$what" = demo ]; then
     -fps_mode vfr -loop 0 "$out/demo.gif"
 fi
 
-ls -lh "$out"/hero.png "$out"/demo.gif 2>/dev/null || true
+if [ "$what" = all ] || [ "$what" = demo ] || [ "$what" = video ]; then
+  echo "site/demo.mp4…"
+  # H.264 needs even sizes and no transparency: the window's rounded corners
+  # are filled with the page's background.
+  flat="color=0x14171d[c];[c][0:v]scale2ref[c][v];[c][v]overlay=shortest=1,crop=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1"
+  ffmpeg -loglevel error -y -i "$out/demo.gif" -filter_complex "$flat,format=yuv420p" \
+    -c:v libx264 -preset slow -crf 26 -fps_mode vfr -movflags +faststart -an site/demo.mp4
+  ffmpeg -loglevel error -y -ss 30 -i site/demo.mp4 -frames:v 1 -q:v 4 site/demo-poster.jpg
+fi
+
+ls -lh "$out"/hero.png "$out"/demo.gif site/demo.mp4 site/demo-poster.jpg 2>/dev/null || true

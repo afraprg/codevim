@@ -5,7 +5,7 @@ LDFLAGS := -s -w -X codevim/internal/app.Version=$(VERSION)
 DIST    := dist
 TARGETS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64 freebsd/amd64
 
-.PHONY: all build install test test-short race vet fmt check bench dist clean
+.PHONY: all build install test test-short race vet fmt check bench dist site clean
 
 all: check build
 
@@ -54,6 +54,16 @@ dist: clean
 	done
 	@cd $(DIST) && (shasum -a 256 * 2>/dev/null || sha256sum *) > checksums.txt
 	@ls -1 $(DIST)
+
+# The website (https://afraprg.github.io/codevim/) in ./dist/site: site/ plus
+# the README's screenshot and the icon. .github/workflows/pages.yml publishes it.
+site:
+	@rm -rf $(DIST)/site
+	@mkdir -p $(DIST)/site/images
+	@cp site/* $(DIST)/site/
+	@cp docs/images/hero.png docs/images/icon.svg $(DIST)/site/images/
+	@touch $(DIST)/site/.nojekyll
+	@echo "$(DIST)/site is ready: python3 -m http.server --directory $(DIST)/site"
 
 clean:
 	rm -rf $(DIST) $(BINARY) $(BINARY).exe
