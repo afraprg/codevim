@@ -77,7 +77,7 @@ scoops:
     repository:
       owner: afraprg
       name: scoop-bucket
-      token: '{{ envOrDefault "SCOOP_BUCKET_TOKEN" "" }}'
+      token: "{{ .Env.SCOOP_BUCKET_TOKEN }}" # GoReleaser allows only this form here
     homepage: https://github.com/afraprg/codevim
     description: Terminal code editor with JetBrains-style shortcuts
     license: MIT
@@ -106,7 +106,7 @@ winget:
       owner: afraprg
       name: winget-pkgs
       branch: "codevim-{{ .Version }}"
-      token: '{{ envOrDefault "WINGET_TOKEN" "" }}'
+      token: "{{ .Env.WINGET_TOKEN }}" # GoReleaser allows only this form here
       pull_request:
         enabled: true
         base:
