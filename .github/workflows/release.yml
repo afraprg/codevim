@@ -1,6 +1,10 @@
 # Pushing a version tag (v0.1.0) tests the code, publishes a GitHub release with
 # archives and Linux packages, and updates the Homebrew tap.
 #
+# The release waits for the Linux tests only. The macOS tests run beside it and
+# show their own result: GitHub's macOS machines can be unavailable for longer
+# than a job is allowed to wait, which would otherwise cancel the release.
+#
 # The tap is updated only when the HOMEBREW_TAP_TOKEN secret is set: a
 # fine-grained token with read and write access to the contents of
 # afraprg/homebrew-tap. The built-in token can't write to another repository.
@@ -19,10 +23,21 @@ concurrency:
 
 jobs:
   test:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - run: make check
+
+  # Nothing waits for this job.
+  test-macos:
+    runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
