@@ -32,13 +32,44 @@ archives:
       - goos: windows
         formats: [zip]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # The README's install steps expect a folder inside the archive.
+    wrap_in_directory: true
     files:
       - README.md
       - LICENSE
-      - docs/*
+      - docs/*.md
+
+# Linux packages, attached to the release: apt, dnf, apk and pacman can install
+# them from a file.
+nfpms:
+  - id: packages
+    package_name: codevim
+    formats: [deb, rpm, apk, archlinux]
+    file_name_template: "{{ .ConventionalFileName }}"
+    homepage: https://github.com/afraprg/codevim
+    # Public in every package.
+    maintainer: Mostafa Hosseini <afraprg@users.noreply.github.com>
+    description: |-
+      Terminal code editor with JetBrains-style shortcuts
+      Code suggestions, refactorings, a project explorer, multiple carets,
+      project search and a terminal panel in one binary.
+    license: MIT
+    section: editors
+    bindir: /usr/bin
+    # Used when present: git for change marks, ripgrep for project search.
+    suggests: [git, ripgrep]
+    contents:
+      - src: LICENSE
+        dst: /usr/share/doc/codevim/copyright
+      - src: README.md
+        dst: /usr/share/doc/codevim/README.md
 
 checksum:
   name_template: checksums.txt
 
 changelog:
   sort: asc
+
+release:
+  # Tags such as v1.0.0-rc.1 become pre-releases.
+  prerelease: auto
