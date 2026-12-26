@@ -67,6 +67,76 @@ nfpms:
 checksum:
   name_template: checksums.txt
 
+# The three below publish to other people's package managers. Each one is
+# skipped until its secret exists (see .github/workflows/release.yml), and
+# pre-releases are never published to them.
+
+# Scoop (Windows): scoop bucket add afraprg https://github.com/afraprg/scoop-bucket
+scoops:
+  - name: codevim
+    repository:
+      owner: afraprg
+      name: scoop-bucket
+      token: '{{ envOrDefault "SCOOP_BUCKET_TOKEN" "" }}'
+    homepage: https://github.com/afraprg/codevim
+    description: Terminal code editor with JetBrains-style shortcuts
+    license: MIT
+    skip_upload: '{{ if envOrDefault "SCOOP_BUCKET_TOKEN" "" }}auto{{ else }}true{{ end }}'
+
+# winget (Windows): each release opens a pull request to microsoft/winget-pkgs
+# from the fork afraprg/winget-pkgs. The package appears once it is merged.
+winget:
+  - name: codevim
+    package_name: CodeVim
+    package_identifier: afraprg.codevim
+    publisher: Mostafa Hosseini
+    publisher_url: https://github.com/afraprg
+    publisher_support_url: https://github.com/afraprg/codevim/issues
+    short_description: Terminal code editor with JetBrains-style shortcuts
+    description: |-
+      A code editor for the terminal that works like a JetBrains IDE: code
+      suggestions, refactorings, a project explorer, multiple carets and
+      project search in one binary, with no modes to learn.
+    homepage: https://github.com/afraprg/codevim
+    license: MIT
+    license_url: https://github.com/afraprg/codevim/blob/main/LICENSE
+    release_notes_url: "https://github.com/afraprg/codevim/releases/tag/{{ .Tag }}"
+    tags: [editor, terminal, tui, cli, code-editor]
+    repository:
+      owner: afraprg
+      name: winget-pkgs
+      branch: "codevim-{{ .Version }}"
+      token: '{{ envOrDefault "WINGET_TOKEN" "" }}'
+      pull_request:
+        enabled: true
+        base:
+          owner: microsoft
+          name: winget-pkgs
+          branch: master
+    skip_upload: '{{ if envOrDefault "WINGET_TOKEN" "" }}auto{{ else }}true{{ end }}'
+
+# AUR (Arch Linux): codevim-bin, from the release's Linux archives.
+aurs:
+  - name: codevim-bin
+    homepage: https://github.com/afraprg/codevim
+    description: Terminal code editor with JetBrains-style shortcuts
+    license: MIT
+    maintainers:
+      - Mostafa Hosseini <afraprg at users dot noreply dot github dot com>
+    provides: [codevim]
+    conflicts: [codevim]
+    optdepends:
+      - "git: change marks in the explorer"
+      - "ripgrep: faster project search"
+    # The archive unpacks into one folder, named after the version and processor.
+    package: |-
+      install -Dm755 ./codevim_*/codevim "${pkgdir}/usr/bin/codevim"
+      install -Dm644 ./codevim_*/LICENSE "${pkgdir}/usr/share/licenses/codevim-bin/LICENSE"
+    git_url: ssh://aur@aur.archlinux.org/codevim-bin.git
+    private_key: '{{ envOrDefault "AUR_SSH_KEY" "" }}'
+    disable: '{{ if envOrDefault "AUR_SSH_KEY" "" }}false{{ else }}true{{ end }}'
+    skip_upload: auto
+
 changelog:
   sort: asc
 

@@ -5,9 +5,17 @@
 # show their own result: GitHub's macOS machines can be unavailable for longer
 # than a job is allowed to wait, which would otherwise cancel the release.
 #
-# The tap is updated only when the HOMEBREW_TAP_TOKEN secret is set: a
-# fine-grained token with read and write access to the contents of
-# afraprg/homebrew-tap. The built-in token can't write to another repository.
+# Publishing outside this repository needs secrets, and each step is skipped
+# while its secret is missing. The built-in token can't write elsewhere.
+#
+#   HOMEBREW_TAP_TOKEN   fine-grained token: contents read and write on
+#                        afraprg/homebrew-tap
+#   SCOOP_BUCKET_TOKEN   fine-grained token: contents read and write on
+#                        afraprg/scoop-bucket
+#   WINGET_TOKEN         classic token with the public_repo scope, to push to
+#                        the fork afraprg/winget-pkgs and open the pull request
+#   AUR_SSH_KEY          private SSH key (no passphrase) of the AUR account
+#                        that owns codevim-bin
 name: Release
 
 on:
@@ -70,16 +78,27 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
 
   homebrew:
     needs: release
-    # Pre-releases (v1.0.0-rc.1) stay out of the tap.
-    if: ${{ !contains(github.ref_name, '-') }}
+    # Pre-releases (v1.0.0-rc.1) stay out of the tap. The job also runs when
+    # the release job failed, because Scoop, winget or AUR can fail after the
+    # GitHub release is out; the first step checks that it is.
+    if: ${{ !cancelled() && needs.release.result != 'skipped' && !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
     steps:
+      - name: Check that the release is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          draft=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          [ "$draft" = false ]
       - if: ${{ env.TAP_TOKEN == '' }}
         run: echo "::notice::HOMEBREW_TAP_TOKEN is not set, so the Homebrew tap was not updated."
       - if: ${{ env.TAP_TOKEN != '' }}
