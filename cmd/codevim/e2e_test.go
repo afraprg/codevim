@@ -49,24 +49,26 @@ func binary(t *testing.T) string {
 }
 
 type ptyRun struct {
-	cmd  *exec.Cmd
-	f    *os.File
-	mu   sync.Mutex
-	out  bytes.Buffer
-	done chan error
+	cmd   *exec.Cmd
+	state string // its state folder
+	f     *os.File
+	mu    sync.Mutex
+	out   bytes.Buffer
+	done  chan error
 }
 
 func startPTY(t *testing.T, dir string, args ...string) *ptyRun {
 	t.Helper()
 	cmd := exec.Command(binary(t), args...)
 	cmd.Dir = dir
+	state := t.TempDir()
 	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "CODEVIM_CONFIG_DIR="+t.TempDir(),
-		"CODEVIM_STATE_DIR="+t.TempDir(), "CODEVIM_NO_SYSTEM_CLIPBOARD=1")
+		"CODEVIM_STATE_DIR="+state, "CODEVIM_NO_SYSTEM_CLIPBOARD=1")
 	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: 100, Rows: 30})
 	if err != nil {
 		t.Skipf("pty: %v", err)
 	}
-	r := &ptyRun{cmd: cmd, f: f, done: make(chan error, 1)}
+	r := &ptyRun{cmd: cmd, state: state, f: f, done: make(chan error, 1)}
 	go func() {
 		buf := make([]byte, 4096)
 		for {
@@ -173,9 +175,24 @@ func TestE2ESignalRestoresTerminalAndSavesRecovery(t *testing.T) {
 	if !strings.Contains(r.output(), altScreenOff) {
 		t.Fatal("terminal not restored after SIGTERM")
 	}
-	data, err := os.ReadFile(p + ".codevim-recovered")
+	full, err := filepath.EvalSymlinks(p) // macOS: /var is /private/var
+	if err != nil {
+		t.Fatal(err)
+	}
+	copies, _ := filepath.Glob(filepath.Join(r.state, "recovered", "*", strings.TrimPrefix(full, "/")))
+	if len(copies) != 1 {
+		t.Fatalf("recovery copies: %q", copies)
+	}
+	data, err := os.ReadFile(copies[0])
 	if err != nil || string(data) != "unsavedx\n" {
 		t.Fatalf("recovery file: %q %v", data, err)
+	}
+	// The user is told where it is, and the project gets no file it did
+	// not have: Helm, for one, renders every file it finds in templates/.
+	r.waitFor(t, "unsaved changes to ")
+	r.waitFor(t, copies[0])
+	if es, _ := os.ReadDir(dir); len(es) != 1 {
+		t.Errorf("files in the project: %v", es)
 	}
 	if orig, _ := os.ReadFile(p); string(orig) != "x\n" {
 		t.Fatal("original file must not be modified by a signal")

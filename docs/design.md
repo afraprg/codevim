@@ -170,10 +170,16 @@ posted with `postQuiet`, which does not ask for a redraw: it posts again, with
 a redraw, only when it found something.
 
 The terminal is restored on normal exit, on panics (recovered in `App.Run`,
-which calls `screen.Fini()` first, then writes modified buffers to
-`<file>.codevim-recovered` and the stack to `crash.log` in the state folder,
-and returns it to `main`), and on SIGTERM/SIGHUP/SIGINT (same recovery files,
-no prompts).
+which calls `screen.Fini()` first, then writes modified buffers to recovery
+copies and the stack to `crash.log` in the state folder, and returns it to
+`main`), and on SIGTERM/SIGHUP/SIGINT (same recovery copies, no prompts).
+
+**Recovery copies** (`recovery.go`) are written to `recovered/<time>/<full path>`
+in the state folder. Next to the originals they were picked up by tools that
+read whole folders: Helm rendered `templates/service.yaml.codevim-recovered` as
+a second Service. `main` prints where they are, and `recovered/unseen.json`
+makes the next start offer to open them, since nobody reads the output of a
+terminal that was closed.
 
 **Changes on disk.** Other programs (a shell, git, a formatter) change the
 project too. Once a second the loop reads again, in the background, every

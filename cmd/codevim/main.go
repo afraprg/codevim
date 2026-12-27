@@ -47,8 +47,14 @@ func run(argv []string) int {
 		fmt.Fprintln(os.Stderr, "codevim:", err)
 		return 1
 	}
-	if err := a.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "codevim: crashed; unsaved files were written as *.codevim-recovered")
+	err = a.Run()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "codevim: crashed")
+	}
+	for _, r := range a.Recovered() {
+		fmt.Fprintf(os.Stderr, "codevim: unsaved changes to %s were kept in %s\n", r.Original, r.Copy)
+	}
+	if err != nil {
 		var crash *app.CrashError
 		if errors.As(err, &crash) && crash.Log != "" {
 			fmt.Fprintln(os.Stderr, "codevim: the report is in", crash.Log)

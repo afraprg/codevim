@@ -837,7 +837,11 @@ func TestCrashRestoresTerminalAndWritesLog(t *testing.T) {
 	if filepath.Dir(crash.Log) != h.a.stateDir {
 		t.Errorf("crash.log is in %s, want the state folder %s", filepath.Dir(crash.Log), h.a.stateDir)
 	}
-	if saved, _ := os.ReadFile(path + ".codevim-recovered"); string(saved) != "unsavedx\n" {
+	rs := h.a.Recovered()
+	if len(rs) != 1 || rs[0].Original != path {
+		t.Fatalf("recovered: %+v", rs)
+	}
+	if saved, _ := os.ReadFile(rs[0].Copy); string(saved) != "unsavedx\n" {
 		t.Errorf("recovery file: %q", saved)
 	}
 	select {

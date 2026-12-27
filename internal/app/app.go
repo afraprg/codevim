@@ -150,6 +150,8 @@ type App struct {
 	fileRedo []fileOp
 	trashSeq int
 
+	recovered []Recovered // copies of unsaved files written by emergencySave
+
 	mouse mouseState
 	geo   geometry
 
@@ -287,6 +289,7 @@ func New(o Options) (*App, error) {
 		a.setStatus(statusInfo, fmt.Sprintf("codevim %s — %s opens the command palette, %s finds files",
 			Version, a.keyHint("view.commandPalette"), a.keyHint("nav.searchFiles")))
 	}
+	a.offerRecovered()
 	return a, nil
 }
 
@@ -623,22 +626,6 @@ func (a *App) forceQuit() {
 	a.saveSession()
 	_ = a.recent.Save()
 	a.quit = true
-}
-
-// emergencySave writes unsaved buffers to backup files so a crash or a
-// killed terminal never loses work.
-func (a *App) emergencySave() {
-	for _, ds := range a.docs {
-		if !ds.doc.Dirty() {
-			continue
-		}
-		name := ds.doc.Path
-		if name == "" {
-			name = filepath.Join(a.stateDir, "recovered-"+ds.doc.DisplayName())
-		}
-		_ = os.MkdirAll(filepath.Dir(name), 0o755)
-		_ = os.WriteFile(name+".codevim-recovered", ds.doc.Encode(), 0o600)
-	}
 }
 
 // keyHint names a key for cmd that this terminal can deliver, for messages.

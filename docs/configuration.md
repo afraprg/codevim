@@ -86,9 +86,16 @@ On Windows that is `%LocalAppData%\codevim`. Deleted files wait in its
 `trash` folder for 7 days so that **Undo** in the explorer can bring them back.
 
 If CodeVim ever crashes, it first gives your terminal back (cursor and mouse
-included), then writes unsaved files next to the originals as
-`<file>.codevim-recovered` and the report to `crash.log` in this folder.
-Please attach `crash.log` when you report the crash.
+included), then writes the report to `crash.log` in this folder. Please attach it
+when you report the crash.
+
+Unsaved files are kept as copies when CodeVim crashes, is killed or its terminal
+is closed. They go to `recovered` in this folder, under the time and the full
+path of the original (`recovered/<time>/home/me/shop/cart.go`), and never into
+your project, where a tool could mistake a copy for one of your files. CodeVim
+prints where they are and offers to open them the next time it starts. It does
+not delete them: remove them when you no longer need them. Only if this folder
+can't be written is a copy put next to the original, as `<file>.codevim-recovered`.
 
 
 See [keybindings.md](keybindings.md) for every command id and default key.
